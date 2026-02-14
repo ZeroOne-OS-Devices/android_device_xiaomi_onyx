@@ -172,4 +172,9 @@
     <string-array name="config_wifiCharsetsForSsidTranslation" translatable="false">
         <item>all,GBK</item>
     </string-array>
+
+    <!-- Turn firmware roaming off while the device idles, and back on when it leaves idle or the
+         screen comes on. A phone that sits on a table has nothing to roam to, and the roaming scans
+         keep waking the host. Same value as the other sm8750 trees. -->
+    <bool translatable="false" name="config_wifiDisableFirmwareRoamingInIdleMode">true</bool>
 </resources>
