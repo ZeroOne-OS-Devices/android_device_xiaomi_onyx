@@ -35,6 +35,10 @@ on fs
 on boot
     setprop persist.bluetooth.a2dp_offload.disabled false
 
+    # Power HAL raises the GPU floor while SurfaceFlinger composes blur (EXPENSIVE_RENDERING)
+    chown system system /sys/class/kgsl/kgsl-3d0/min_clock_mhz
+    chmod 0664 /sys/class/kgsl/kgsl-3d0/min_clock_mhz
+
     # Create persist for camera calibration data
     mkdir /mnt/vendor/persist/camera 0755 system cameraserver
     # XIAOMI ADD: enableForceFullRecoveryForCRC

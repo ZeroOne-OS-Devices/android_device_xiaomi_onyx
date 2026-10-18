@@ -2,6 +2,11 @@ allow hal_power_default proc_walt:dir search;
 allow hal_power_default proc_walt:file rw_file_perms;
 allow hal_power_default vendor_sysfs_msm_perf:file rw_file_perms;
 
+# GPU floor for EXPENSIVE_RENDERING (/sys/class/kgsl/kgsl-3d0/min_clock_mhz)
+allow hal_power_default vendor_sysfs_kgsl:dir r_dir_perms;
+allow hal_power_default vendor_sysfs_kgsl:file rw_file_perms;
+allow hal_power_default vendor_sysfs_kgsl:lnk_file r_file_perms;
+
 # ADPF: set uclamp on the threads of hint sessions (apps' RenderThread, SurfaceFlinger, HWC,
 # system_server), as hardware/google/pixel-sepolicy/power-libperfmgr does
 # App threads carry per-user MLS categories (s0:c512,c768); without this, setsched on them is
