@@ -11943,10 +11943,12 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <!--印尼 ID Smartfren-->
     <carrier_config mcc="510" mnc="09">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
     <carrier_config mcc="510" mnc="28">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
     <!--印尼 ID Telkomsel-->
@@ -11958,16 +11960,19 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <!--印尼 ID Indosat-->
     <carrier_config mcc="510" mnc="01">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
     <!--印尼 ID XL-->
     <carrier_config mcc="510" mnc="11">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
     <!--印尼 ID Tri-->
     <carrier_config mcc="510" mnc="89">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
     <!--泰国 TH AIS-->
