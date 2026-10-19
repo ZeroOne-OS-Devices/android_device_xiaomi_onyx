@@ -13538,7 +13538,7 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="470" mnc="3">
+    <carrier_config mcc="470" mnc="03">
         <boolean name="carrier_volte_available_bool" value="true" />
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_vt_available_bool" value="true" />
@@ -13654,11 +13654,11 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <carrier_config mcc="400" mnc="2">
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="410" mnc="1">
+    <carrier_config mcc="410" mnc="01">
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="410" mnc="7">
+    <carrier_config mcc="410" mnc="07">
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
@@ -13670,13 +13670,13 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
         <boolean name="vonr_enabled_bool" value="true" />
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="413" mnc="5">
+    <carrier_config mcc="413" mnc="05">
         <boolean name="carrier_volte_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="413" mnc="8">
+    <carrier_config mcc="413" mnc="08">
         <boolean name="carrier_volte_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="410" mnc="6">
+    <carrier_config mcc="410" mnc="06">
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <carrier_config mcc="234" mnc="10">
@@ -13712,7 +13712,7 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <carrier_config mcc="454" mnc="7">
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="410" mnc="4">
+    <carrier_config mcc="410" mnc="04">
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <carrier_config mcc="502" mnc="18">
@@ -13830,13 +13830,13 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
         <boolean name="carrier_volte_available_bool" value="true" />
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="515" mnc="3">
+    <carrier_config mcc="515" mnc="03">
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
     <carrier_config mcc="416" mnc="1">
         <boolean name="carrier_volte_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="414" mnc="5">
+    <carrier_config mcc="414" mnc="05">
         <boolean name="carrier_vt_available_bool" value="true" />
         <boolean name="carrier_volte_available_bool" value="true" />
     </carrier_config>
@@ -13941,13 +13941,13 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
         <boolean name="carrier_volte_available_bool" value="true" />
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="470" mnc="1">
+    <carrier_config mcc="470" mnc="01">
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="470" mnc="2">
+    <carrier_config mcc="470" mnc="02">
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="470" mnc="7">
+    <carrier_config mcc="470" mnc="07">
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
     <carrier_config mcc="412" mnc="50">
@@ -14049,17 +14049,17 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
         <boolean name="vonr_setting_visibility_bool" value="true" />
         <boolean name="vonr_enabled_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="515" mnc="2">
+    <carrier_config mcc="515" mnc="02">
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
     <carrier_config mcc="530" mnc="1">
         <boolean name="carrier_vt_available_bool" value="true" />
         <boolean name="carrier_volte_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="452" mnc="2">
+    <carrier_config mcc="452" mnc="02">
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
-    <carrier_config mcc="410" mnc="3">
+    <carrier_config mcc="410" mnc="03">
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <carrier_config mcc="404" mnc="02">
