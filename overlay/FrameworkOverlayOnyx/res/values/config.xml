@@ -680,6 +680,17 @@
          non-zero. -->
     <integer name="config_defaultPeakRefreshRate">120</integer>
 
+    <!-- The panel's gamma differs between 60, 90 and 120 Hz, so switching between them flickers at
+         low brightness. Stay at 60 Hz at or below brightness 8 of 255 (about 34 nits on this
+         panel's displayconfig map); a negative lux threshold means only brightness counts. -->
+    <integer-array translatable="false" name="config_brightnessThresholdsOfPeakRefreshRate">
+        <item>8</item>
+    </integer-array>
+    <integer-array translatable="false" name="config_ambientThresholdsOfPeakRefreshRate">
+        <item>-1</item>
+    </integer-array>
+    <integer name="config_defaultRefreshRateInZone">60</integer>
+
     <!-- Whether the device enable the standalone (SA) mode of 5G NR.-->
     <bool name="config_telephony5gStandalone">true</bool>
 
