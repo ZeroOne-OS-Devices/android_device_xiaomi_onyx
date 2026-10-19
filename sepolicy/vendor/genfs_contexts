@@ -110,3 +110,6 @@ genfscon sysfs /devices/platform/soc/soc:qcom,dsi-display-primary/wakeup u:objec
 
 # Walt
 genfscon proc /sys/walt u:object_r:proc_walt:s0
+
+# Thermal
+genfscon sysfs /devices/virtual/thermal/thermal_message/sconfig u:object_r:vendor_sysfs_thermal_sconfig:s0
