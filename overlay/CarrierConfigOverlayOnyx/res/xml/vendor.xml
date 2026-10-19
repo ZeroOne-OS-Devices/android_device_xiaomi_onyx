@@ -12031,6 +12031,7 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <!--新加坡 SG Starhub-->
     <carrier_config mcc="525" mnc="05">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_disable_sa_mode_bool" value="false" />
         <boolean name="carrier_sa_mode_available_bool" value="true" />
     </carrier_config>
@@ -12044,18 +12045,22 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <!--新加坡 SG TPG-->
     <carrier_config mcc="525" mnc="10">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--柬埔寨 KHM Seatel-->
     <carrier_config mcc="456" mnc="11">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--柬埔寨 KHM Smart-->
     <carrier_config mcc="456" mnc="06">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--柬埔寨 KHM Metfone-->
     <carrier_config mcc="456" mnc="08">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--马来西亚 MY YTL-->
     <carrier_config mcc="502" mnc="152">
@@ -12093,10 +12098,12 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <!--缅甸 MM Mytel-->
     <carrier_config mcc="414" mnc="09">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--缅甸 MM ATOM-->
     <carrier_config mcc="414" mnc="06">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--越南 VN Vinaphone-->
     <carrier_config mcc="452" mnc="02">
@@ -12105,14 +12112,17 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <!--越南 VN Viettel-->
     <carrier_config mcc="452" mnc="04">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--越南 VN Mobifone-->
     <carrier_config mcc="452" mnc="01">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--越南 VN Vietnamobile-->
     <carrier_config mcc="452" mnc="05">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--菲律宾 PH Globe-->
     <carrier_config mcc="515" mnc="02">
@@ -12834,10 +12844,12 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <!--斯里兰卡 Sri lanka Dialog-->
     <carrier_config mcc="413" mnc="02">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--斯里兰卡 Sri lanka Mobitel-->
     <carrier_config mcc="413" mnc="01">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--孟加拉 Bangladesh-->
     <!--孟加拉 Bangladesh Airtel-->
@@ -12847,6 +12859,7 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <!--孟加拉 Bangladesh Robi-->
     <carrier_config mcc="470" mnc="02">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--孟加拉 Bangladesh Grameenphone-->
     <carrier_config mcc="470" mnc="01">
@@ -13675,6 +13688,7 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     </carrier_config>
     <carrier_config mcc="413" mnc="08">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <carrier_config mcc="410" mnc="06">
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
@@ -13839,6 +13853,7 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <carrier_config mcc="414" mnc="05">
         <boolean name="carrier_vt_available_bool" value="true" />
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <carrier_config mcc="621" mnc="24">
         <boolean name="carrier_volte_available_bool" value="true" />
