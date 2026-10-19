@@ -1,0 +1,3 @@
+# BypassCharging: fast charging limit (MCA charge_interface ichg_limit)
+allow platform_app vendor_sysfs_xm_power:dir search;
+allow platform_app vendor_sysfs_charge_limit:file rw_file_perms;

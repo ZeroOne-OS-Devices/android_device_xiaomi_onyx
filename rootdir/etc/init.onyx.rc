@@ -208,6 +208,9 @@ on property:dev.bootcomplete=1
     chmod 0660 /sys/class/xm_power/charger/smart_charge/smart_night
     chown system system /sys/class/xm_power/charger/smart_charge/smart_chg
     chmod 0660 /sys/class/xm_power/charger/smart_charge/smart_chg
+    # BypassCharging fast charging limit. It runs as an app uid; SELinux (vendor_sysfs_charge_limit)
+    # keeps everything but platform and system apps out.
+    chmod 0666 /sys/class/xm_power/charger/charge_interface/ichg_limit
 
 # ABL only enters off-mode charging when power_off_mode in the charger partition is 1,
 # and the MCA driver resets it on every boot. Set it on shutdown like MiuiBatteryServiceImpl.
