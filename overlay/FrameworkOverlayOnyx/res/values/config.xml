@@ -152,103 +152,40 @@
         <item>28</item>
         <item>29</item>
         <item>30</item>
-        <item>35</item>
         <item>40</item>
-        <item>45</item>
         <item>50</item>
-        <item>55</item>
-        <item>60</item>
-        <item>65</item>
         <item>70</item>
-        <item>75</item>
-        <item>80</item>
-        <item>85</item>
-        <item>90</item>
-        <item>95</item>
         <item>100</item>
-        <item>120</item>
-        <item>140</item>
-        <item>160</item>
-        <item>180</item>
+        <item>150</item>
         <item>200</item>
-        <item>220</item>
-        <item>240</item>
-        <item>260</item>
-        <item>280</item>
         <item>300</item>
-        <item>320</item>
-        <item>340</item>
-        <item>360</item>
-        <item>380</item>
         <item>400</item>
-        <item>420</item>
-        <item>440</item>
-        <item>460</item>
-        <item>480</item>
         <item>500</item>
-        <item>600</item>
         <item>700</item>
-        <item>900</item>
-        <item>1100</item>
-        <item>1300</item>
+        <item>850</item>
+        <item>1000</item>
+        <item>1250</item>
         <item>1500</item>
-        <item>1700</item>
-        <item>1900</item>
         <item>2000</item>
         <item>2500</item>
         <item>3000</item>
         <item>3500</item>
         <item>4000</item>
-        <item>4500</item>
+        <item>4475</item>
         <item>5000</item>
-        <item>5500</item>
         <item>6000</item>
-        <item>6500</item>
         <item>7000</item>
-        <item>7500</item>
         <item>8000</item>
-        <item>8500</item>
-        <item>9000</item>
-        <item>9500</item>
         <item>10000</item>
-        <item>10500</item>
-        <item>11000</item>
-        <item>11500</item>
-        <item>12000</item>
         <item>12500</item>
-        <item>13000</item>
-        <item>13500</item>
-        <item>14000</item>
-        <item>14500</item>
         <item>15000</item>
-        <item>16000</item>
-        <item>17000</item>
-        <item>18000</item>
-        <item>19000</item>
         <item>20000</item>
-        <item>21000</item>
-        <item>22000</item>
-        <item>23000</item>
-        <item>24000</item>
         <item>25000</item>
-        <item>26000</item>
-        <item>27000</item>
-        <item>28000</item>
-        <item>29000</item>
         <item>30000</item>
-        <item>35000</item>
         <item>40000</item>
-        <item>45000</item>
         <item>50000</item>
-        <item>55000</item>
         <item>60000</item>
-        <item>64000</item>
-        <item>70000</item>
-        <item>75000</item>
         <item>80000</item>
-        <item>85000</item>
-        <item>90000</item>
-        <item>95000</item>
         <item>100000</item>
     </integer-array>
 
@@ -289,101 +226,38 @@
         <item>525</item>
         <item>546</item>
         <item>569</item>
-        <item>572</item>
-        <item>575</item>
-        <item>578</item>
-        <item>581</item>
-        <item>584</item>
-        <item>587</item>
-        <item>590</item>
-        <item>593</item>
-        <item>596</item>
-        <item>599</item>
-        <item>602</item>
-        <item>605</item>
-        <item>608</item>
-        <item>611</item>
-        <item>621</item>
-        <item>631</item>
-        <item>641</item>
-        <item>651</item>
-        <item>661</item>
-        <item>671</item>
-        <item>681</item>
-        <item>690</item>
-        <item>700</item>
-        <item>710</item>
-        <item>720</item>
-        <item>730</item>
-        <item>740</item>
-        <item>750</item>
-        <item>760</item>
-        <item>770</item>
-        <item>780</item>
-        <item>790</item>
-        <item>800</item>
-        <item>811</item>
-        <item>862</item>
-        <item>928</item>
-        <item>1060</item>
-        <item>1198</item>
-        <item>1344</item>
-        <item>1493</item>
-        <item>1646</item>
-        <item>1801</item>
-        <item>1880</item>
-        <item>2290</item>
-        <item>2717</item>
-        <item>3164</item>
-        <item>3634</item>
-        <item>4121</item>
-        <item>4208</item>
-        <item>4296</item>
-        <item>4383</item>
-        <item>4470</item>
-        <item>4557</item>
-        <item>4644</item>
-        <item>4732</item>
-        <item>4819</item>
-        <item>4906</item>
-        <item>4993</item>
-        <item>5081</item>
-        <item>5168</item>
-        <item>5255</item>
-        <item>5342</item>
-        <item>5429</item>
-        <item>5517</item>
-        <item>5604</item>
-        <item>5691</item>
-        <item>5778</item>
-        <item>5866</item>
-        <item>5953</item>
-        <item>6127</item>
-        <item>6302</item>
-        <item>6476</item>
-        <item>6651</item>
+        <item>614</item>
+        <item>649</item>
+        <item>732</item>
+        <item>820</item>
+        <item>980</item>
+        <item>1093</item>
+        <item>1298</item>
+        <item>1490</item>
+        <item>1639</item>
+        <item>1911</item>
+        <item>2098</item>
+        <item>2253</item>
+        <item>2516</item>
+        <item>2768</item>
+        <item>4091</item>
+        <item>4333</item>
+        <item>4510</item>
+        <item>4642</item>
+        <item>4758</item>
+        <item>4855</item>
+        <item>5249</item>
+        <item>5741</item>
+        <item>6058</item>
+        <item>6333</item>
         <item>6825</item>
-        <item>7166</item>
-        <item>7507</item>
-        <item>7849</item>
-        <item>8190</item>
-        <item>8531</item>
+        <item>7952</item>
         <item>8873</item>
-        <item>9214</item>
-        <item>9555</item>
-        <item>9896</item>
-        <item>10238</item>
-        <item>11944</item>
-        <item>12870</item>
-        <item>13602</item>
-        <item>14334</item>
-        <item>15066</item>
+        <item>10920</item>
+        <item>12611</item>
+        <item>13456</item>
+        <item>14627</item>
         <item>15798</item>
-        <item>16383</item>
-        <item>16383</item>
-        <item>16383</item>
-        <item>16383</item>
-        <item>16383</item>
         <item>16383</item>
         <item>16383</item>
         <item>16383</item>
@@ -401,6 +275,9 @@
          This array should have size one greater than the size of the config_autoBrightnessLevels
          array. The brightness values must be non-negative and non-decreasing. This must be
          overridden in platform specific overlays -->
+    <!-- onyx: below 30 lux as imported. Above it, fitted to the panel in the stock displayconfig:
+         SDR ends near 600 nits (HBM transitionPoint 0.5) and HBM, up to 3200 nits, is allowed
+         from 4475 lux, so the curve reaches 600 nits at 4475 lux. -->
     <array name="config_autoBrightnessDisplayValuesNits">
         <item>3.5</item>
         <item>7.68</item>
@@ -433,101 +310,38 @@
         <item>76.73</item>
         <item>79.89</item>
         <item>83.13</item>
-        <item>83.59</item>
-        <item>84.04</item>
-        <item>84.51</item>
-        <item>84.95</item>
-        <item>85.4</item>
-        <item>85.84</item>
-        <item>86.28</item>
-        <item>86.73</item>
-        <item>87.19</item>
-        <item>87.62</item>
-        <item>88.05</item>
-        <item>88.49</item>
-        <item>88.92</item>
-        <item>89.36</item>
-        <item>90.81</item>
-        <item>92.27</item>
-        <item>93.72</item>
-        <item>95.25</item>
-        <item>96.63</item>
-        <item>98.09</item>
-        <item>99.55</item>
-        <item>101.0</item>
-        <item>102.46</item>
-        <item>103.91</item>
-        <item>105.37</item>
-        <item>106.82</item>
-        <item>108.28</item>
-        <item>109.74</item>
-        <item>111.26</item>
-        <item>112.65</item>
-        <item>114.1</item>
-        <item>115.58</item>
-        <item>117.09</item>
-        <item>118.6</item>
-        <item>126.14</item>
-        <item>135.8</item>
-        <item>155.12</item>
-        <item>175.34</item>
-        <item>196.77</item>
-        <item>218.67</item>
-        <item>241.05</item>
-        <item>263.84</item>
-        <item>275.4</item>
-        <item>335.38</item>
-        <item>397.98</item>
-        <item>415.69</item>
-        <item>433.39</item>
-        <item>451.1</item>
-        <item>468.81</item>
-        <item>486.51</item>
-        <item>504.22</item>
-        <item>521.93</item>
-        <item>539.63</item>
-        <item>557.34</item>
-        <item>575.04</item>
-        <item>592.75</item>
-        <item>610.46</item>
-        <item>628.16</item>
-        <item>645.87</item>
-        <item>663.58</item>
-        <item>681.28</item>
-        <item>698.99</item>
-        <item>716.7</item>
-        <item>734.4</item>
-        <item>752.11</item>
-        <item>769.82</item>
-        <item>787.52</item>
-        <item>805.23</item>
-        <item>822.94</item>
-        <item>858.35</item>
-        <item>893.76</item>
-        <item>929.17</item>
-        <item>964.59</item>
+        <item>89.81</item>
+        <item>95.0</item>
+        <item>107.14</item>
+        <item>120.0</item>
+        <item>143.4</item>
+        <item>160.0</item>
+        <item>190.0</item>
+        <item>218.16</item>
+        <item>240.0</item>
+        <item>280.0</item>
+        <item>307.22</item>
+        <item>330.0</item>
+        <item>368.52</item>
+        <item>400.0</item>
+        <item>450.0</item>
+        <item>494.03</item>
+        <item>530.0</item>
+        <item>556.98</item>
+        <item>580.36</item>
+        <item>600.0</item>
+        <item>680.0</item>
+        <item>780.0</item>
+        <item>844.3</item>
+        <item>900.0</item>
         <item>1000.0</item>
-        <item>1050.0</item>
-        <item>1100.0</item>
-        <item>1150.0</item>
-        <item>1200.0</item>
-        <item>1250.0</item>
+        <item>1165.1</item>
         <item>1300.0</item>
-        <item>1350.0</item>
-        <item>1400.0</item>
-        <item>1450.0</item>
-        <item>1500.0</item>
-        <item>1750.0</item>
-        <item>2000.0</item>
-        <item>2250.0</item>
-        <item>2500.0</item>
-        <item>2750.0</item>
+        <item>1600.0</item>
+        <item>1930.2</item>
+        <item>2200.0</item>
+        <item>2600.0</item>
         <item>3000.0</item>
-        <item>3200.0</item>
-        <item>3200.0</item>
-        <item>3200.0</item>
-        <item>3200.0</item>
-        <item>3200.0</item>
         <item>3200.0</item>
         <item>3200.0</item>
         <item>3200.0</item>
@@ -566,9 +380,9 @@
         <item>10</item>
         <item>30</item>
         <item>100</item>
-        <item>400</item>
-        <item>600</item>
-        <item>1000</item>
+        <item>100</item>
+        <item>150</item>
+        <item>200</item>
     </integer-array>
 
     <!-- Array of hysteresis constraint values for darkening, represented as tenths of a
