@@ -148,6 +148,11 @@ function configure_min_free_kbytes()
 		MinFreeKbytes=4096
 	fi
 
+	# onyx: keep ~2% of RAM between the low and high watermarks, as Pixel 8 (zuma) does.
+	# With the default (10) the gap was ~11 MB: app launches went into direct reclaim and
+	# lmkd killed dozens of cached apps at once for breaching the low watermark.
+	echo 200 > /proc/sys/vm/watermark_scale_factor
+
 	# We store min_free_kbytes into a vendor property so that the PASR
 	# HAL can read and set the value for it.
 	echo $MinFreeKbytes > /proc/sys/vm/min_free_kbytes
