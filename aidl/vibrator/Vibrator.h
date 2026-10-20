@@ -78,7 +78,6 @@ class Vibrator : public BnVibrator {
     int mFd = -1;
     std::mutex mDeviceLock;
     int16_t mEffectId = -1;
-    bool mEffectIsConstant = false;
     std::atomic<uint16_t> mMagnitude;
 
     std::mutex mCancelLock;
