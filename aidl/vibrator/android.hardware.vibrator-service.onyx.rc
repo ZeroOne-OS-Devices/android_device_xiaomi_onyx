@@ -1,3 +1,8 @@
+on early-boot
+    # Lets the HAL load the factory f0 calibration into the SiH driver.
+    chown system system /sys/devices/platform/soc/ac0000.qcom,qupv3_1_geni_se/a94000.i2c/i2c-5/5-006b/f0_save
+    chmod 0664 /sys/devices/platform/soc/ac0000.qcom,qupv3_1_geni_se/a94000.i2c/i2c-5/5-006b/f0_save
+
 service vendor.vibrator-onyx /vendor/bin/hw/android.hardware.vibrator-service.onyx
     class hal
     user system

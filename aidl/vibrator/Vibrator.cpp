@@ -7,7 +7,10 @@
 
 #include "Vibrator.h"
 
+#include <android-base/file.h>
 #include <android-base/logging.h>
+#include <android-base/parseint.h>
+#include <android-base/strings.h>
 #include <dirent.h>
 #include <fcntl.h>
 #include <linux/input.h>
@@ -138,6 +141,30 @@ static uint16_t magnitudeForScale(float scale) {
     return kLightMagnitude + std::clamp(gain, kMinGain, kMaxGain) * 128;
 }
 
+// The SiH driver measures the LRA's resonance at probe and trims every RAM waveform to it.
+// Stock (Xiaomi's vibratorfeature HAL) replaces that with the factory value, which differs a
+// little (1729 against 1749..1751 from the driver on the tested unit), so do the same. The
+// Awinic driver takes a trim code in f0_save, not a frequency, so Awinic units keep their own.
+static void loadFactoryF0(const std::string& event) {
+    static const char kCalDir[] = "/mnt/vendor/persist/haptics/";
+    std::string check, value;
+    int32_t f0;
+    if (!::android::base::ReadFileToString(std::string(kCalDir) + "vib_cal_f0_check", &check) ||
+        ::android::base::Trim(check) != "1" ||
+        !::android::base::ReadFileToString(std::string(kCalDir) + "vib_cal_f0", &value) ||
+        !::android::base::ParseInt(::android::base::Trim(value), &f0, 1600, 1800)) {
+        LOG(INFO) << "No usable factory f0 calibration";
+        return;
+    }
+
+    std::string node = "/sys/class/input/" + event + "/device/device/f0_save";
+    if (!::android::base::WriteStringToFile(std::to_string(f0), node)) {
+        PLOG(ERROR) << "Failed to write " << node;
+        return;
+    }
+    LOG(INFO) << "Loaded factory f0 " << f0;
+}
+
 Vibrator::Vibrator() : mMagnitude(kStrongMagnitude) {
     DIR* dir = opendir("/dev/input");
     if (!dir) {
@@ -162,6 +189,7 @@ Vibrator::Vibrator() : mMagnitude(kStrongMagnitude) {
         if (match) {
             LOG(INFO) << "Using " << name << " at " << path;
             mFd = fd;
+            if (strcmp(name, "si_haptic") == 0) loadFactoryF0(entry->d_name);
             break;
         }
         close(fd);
