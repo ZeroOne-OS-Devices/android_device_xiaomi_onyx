@@ -1,0 +1,5 @@
+service vendor.vibrator-onyx /vendor/bin/hw/android.hardware.vibrator-service.onyx
+    class hal
+    user system
+    group system input
+    interface aidl android.hardware.vibrator.IVibrator/default
