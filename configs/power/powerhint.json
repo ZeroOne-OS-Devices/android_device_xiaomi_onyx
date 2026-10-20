@@ -474,9 +474,32 @@
             ],
             "DefaultIndex": 0,
             "Type": "Event"
+        },
+        {
+            "Name": "OnyxInteraction",
+            "Path": "vendor.powerhal.onyx.interaction",
+            "Values": [
+                "1",
+                "0"
+            ],
+            "DefaultIndex": 1,
+            "ResetOnInit": true,
+            "Type": "Property"
         }
     ],
     "Actions": [
+        {
+            "PowerHint": "INTERACTION",
+            "Node": "OnyxInteraction",
+            "Value": "1",
+            "Duration": 0
+        },
+        {
+            "PowerHint": "LAUNCH",
+            "Node": "OnyxInteraction",
+            "Value": "1",
+            "Duration": 2000
+        },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy0WaltAdaptiveHighFreq",

@@ -1,0 +1,16 @@
+type onyx_thermalbreak, domain;
+type onyx_thermalbreak_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(onyx_thermalbreak)
+
+# Touchscreen events
+allow onyx_thermalbreak input_device:dir r_dir_perms;
+allow onyx_thermalbreak input_device:chr_file r_file_perms;
+
+# Board temperature, and the boost node of mi_thermald
+r_dir_file(onyx_thermalbreak, sysfs_thermal)
+allow onyx_thermalbreak sysfs_thermal:file w_file_perms;
+allow onyx_thermalbreak vendor_sysfs_thermal_sconfig:file r_file_perms;
+
+# Set by the power HAL for LAUNCH and INTERACTION
+get_prop(onyx_thermalbreak, vendor_power_prop)

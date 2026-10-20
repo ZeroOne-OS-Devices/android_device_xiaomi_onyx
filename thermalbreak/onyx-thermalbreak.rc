@@ -1,0 +1,4 @@
+service vendor.thermalbreak /vendor/bin/onyx-thermalbreak
+    class main
+    user system
+    group system input
