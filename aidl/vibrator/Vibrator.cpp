@@ -50,17 +50,19 @@ static const char* const kHapticsDevices[] = {"si_haptic", "awinic_haptic", "aw8
 //   2 TICK         17.6 ms  ~170 Hz
 //   3 THUD         15.8 ms   ~95 Hz
 //   4 POP          15.8 ms   ~95 Hz
+//   5 HEAVY_CLICK  17.5 ms  ~171 Hz
 //   7              12.3 ms  ~203 Hz
+// The ~95 Hz waveforms are far below resonance and barely move the motor, so primitives
+// use the waveforms near 175 Hz and leave the lightness to the scale.
 static constexpr int16_t kWaveClick = 0;
 static constexpr int16_t kWaveTick = 2;
-static constexpr int16_t kWaveLow = 3;
-static constexpr int16_t kWaveLowStrong = 4;
+static constexpr int16_t kWaveHeavy = 5;
 static constexpr int16_t kWaveShort = 7;
 
 static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive) {
     static const std::vector<WaveStep> kNone;
     static const std::vector<WaveStep> kClick = {{kWaveClick, 1.0f, 15}};
-    static const std::vector<WaveStep> kThud = {{kWaveLowStrong, 1.0f, 16}, {kWaveLow, 0.5f, 16}};
+    static const std::vector<WaveStep> kThud = {{kWaveHeavy, 1.0f, 18}, {kWaveTick, 0.5f, 18}};
     // The ramps are trains of the resonant tick with a rising or falling gain.
     static const std::vector<WaveStep> kSpin = {
             {kWaveTick, 0.5f, 18}, {kWaveTick, 0.75f, 18}, {kWaveTick, 1.0f, 18},
@@ -78,8 +80,8 @@ static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive)
     static const std::vector<WaveStep> kQuickFall = {
             {kWaveTick, 1.0f, 18}, {kWaveTick, 0.75f, 18}, {kWaveTick, 0.5f, 18},
             {kWaveTick, 0.3f, 18}};
-    static const std::vector<WaveStep> kLightTick = {{kWaveShort, 0.6f, 13}};
-    static const std::vector<WaveStep> kLowTick = {{kWaveLow, 0.7f, 16}};
+    static const std::vector<WaveStep> kLightTick = {{kWaveShort, 1.0f, 13}};
+    static const std::vector<WaveStep> kLowTick = {{kWaveTick, 1.0f, 18}};
 
     switch (primitive) {
         case CompositePrimitive::CLICK:
@@ -109,10 +111,11 @@ static int32_t primitiveDurationMs(CompositePrimitive primitive) {
     return total;
 }
 
+// Spreads the scale over the drivers' usable gain range, as the QTI HAL does, so that
+// primitives at a low scale (toggles, sliders) still play above the floor.
 static uint16_t magnitudeForScale(float scale) {
-    int32_t gain = std::clamp(static_cast<int32_t>(std::lround(scale * kMaxGain)), kMinGain,
-                              kMaxGain);
-    return kLightMagnitude + gain * 128;
+    int32_t gain = kMinGain + static_cast<int32_t>(std::lround(scale * (kMaxGain - kMinGain)));
+    return kLightMagnitude + std::clamp(gain, kMinGain, kMaxGain) * 128;
 }
 
 Vibrator::Vibrator() : mMagnitude(kStrongMagnitude) {
