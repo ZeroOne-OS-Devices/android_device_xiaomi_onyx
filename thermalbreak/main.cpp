@@ -21,8 +21,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <climits>
 #include <cstring>
+#include <iterator>
 #include <mutex>
+#include <span>
 #include <string>
 #include <thread>
 
@@ -44,30 +47,46 @@ static constexpr char kLaunchProp[] = "vendor.powerhal.onyx.interaction";
 static constexpr char kBoostNode[] = "/sys/devices/virtual/thermal/thermal_message/boost";
 static constexpr char kBoardTempNode[] =
         "/sys/devices/virtual/thermal/thermal_message/board_sensor_temp";
-// The thermal scenario NotGameTurbo picks. Only the normal one (0, everyday apps) is lifted; the
-// game, camera, video and navigation scenarios keep their own limits, which a boost could lower.
+// The thermal scenario NotGameTurbo picks: 0 normal (everyday apps), 18..20 game. Camera, video
+// and navigation keep their own limits.
 static constexpr char kScenarioNode[] = "/sys/devices/virtual/thermal/thermal_message/sconfig";
 
 struct Tier {
     int belowMilliC;
+    int goldKHz;  // the cpu2 target in limits
     const char* limits;
 };
 
-// The scroll entries of the stock config. The boost overrides mi_thermald's limits for a hot
-// phone too (at 43 C the normal profile allowed 1.4..1.8 GHz), so from 45 C up there is none
-// and its own limits hold.
-static constexpr Tier kTiers[] = {
-        {37000, "cpu0:1900800 cpu2:2803200 cpu5:2611200 cpu7:2841600"},
-        {39000, "cpu0:1785600 cpu2:2611200 cpu5:2611200 cpu7:2745600"},
-        {41000, "cpu0:1516800 cpu2:2438400 cpu5:2438400 cpu7:2630400"},
-        {43000, "cpu0:1401600 cpu2:2323200 cpu5:2323200 cpu7:2515200"},
-        {45000, "cpu0:1286400 cpu2:2073600 cpu5:2073600 cpu7:2284800"},
+static constexpr char kGoldMaxNode[] = "/sys/devices/system/cpu/cpufreq/policy2/scaling_max_freq";
+
+// The scroll entries of the stock config, for the gold and prime clusters only: the little
+// cluster is held at 2016 MHz anyway, and the stock targets for it would lower that. The boost
+// overrides mi_thermald's limits for a hot phone too (at 43 C the normal profile allowed
+// 1.4..1.8 GHz), so from 45 C up there is none and its own limits hold.
+static constexpr Tier kNormalTiers[] = {
+        {37000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
+        {39000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
+        {41000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
+        {43000, 2323200, "cpu2:2323200 cpu5:2323200 cpu7:2515200"},
+        {45000, 2073600, "cpu2:2073600 cpu5:2073600 cpu7:2284800"},
+};
+
+// The game profile allows everything up to ~35 C, then 2208/2323/2400 MHz up to 41 C and
+// 1920..2073 MHz at 43 C. While a game is touched, lift it one entry above the normal tiers.
+static constexpr Tier kGameTiers[] = {
+        {39000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
+        {41000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
+        {43000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
+        {45000, 2323200, "cpu2:2323200 cpu5:2323200 cpu7:2515200"},
 };
 
 // The boost is renewed every second while it is wanted, so it ends by itself within a few
 // seconds if this daemon dies.
 static constexpr int kBoostTimeMs = 3000;
 static constexpr auto kRenewInterval = 1s;
+// WaitForProperty sometimes reports the end of LAUNCH only when its timeout runs out (measured
+// release after 54 ms or ~970 ms with a 1 s timeout), so it waits in short steps.
+static constexpr auto kPropertyPoll = 250ms;
 // A touch keeps the boost for this long after its last event, which covers a fling.
 static constexpr auto kTouchHold = 1500ms;
 // While a finger moves, events are read in batches at this interval instead of one by one.
@@ -93,7 +112,12 @@ class Booster {
     }
 
     void applyLocked() {
-        const char* limits = (mTouch || mLaunch) ? limitsForBoardTemp() : nullptr;
+        const Tier* tier = (mTouch || mLaunch) ? tierForBoardTemp() : nullptr;
+        // A boost sets the clusters to its targets, so it would lower limits that are higher
+        // (the game profile below ~36 C). Only start one where it lifts the gold cluster; while
+        // a boost runs, the limit read is its own.
+        if (tier && !mBoosting && currentGoldKHz() >= tier->goldKHz) tier = nullptr;
+        const char* limits = tier ? tier->limits : nullptr;
         if (limits) {
             write(android::base::StringPrintf("boost:1 time:%d %s", kBoostTimeMs, limits));
             mBoosting = true;
@@ -104,19 +128,37 @@ class Booster {
         mLastWrite = Clock::now();
     }
 
-    static const char* limitsForBoardTemp() {
+    static int currentGoldKHz() {
         std::string value;
-        if (!ReadFileToString(kScenarioNode, &value) || android::base::Trim(value) != "0") {
+        int kHz;
+        if (!ReadFileToString(kGoldMaxNode, &value) ||
+            !android::base::ParseInt(android::base::Trim(value), &kHz)) {
+            return INT32_MAX;
+        }
+        return kHz;
+    }
+
+    static const Tier* tierForBoardTemp() {
+        std::string value;
+        if (!ReadFileToString(kScenarioNode, &value)) return nullptr;
+        std::string scenario = android::base::Trim(value);
+        std::span<const Tier> tiers;
+        if (scenario == "0") {
+            tiers = kNormalTiers;
+        } else if (scenario == "18" || scenario == "19" || scenario == "20") {
+            tiers = kGameTiers;
+        } else {
             return nullptr;
         }
+
         int milliC;
         if (!ReadFileToString(kBoardTempNode, &value) ||
             !android::base::ParseInt(android::base::Trim(value), &milliC)) {
             LOG(ERROR) << "Cannot read the board temperature";
             return nullptr;
         }
-        for (const auto& tier : kTiers) {
-            if (milliC < tier.belowMilliC) return tier.limits;
+        for (const auto& tier : tiers) {
+            if (milliC < tier.belowMilliC) return &tier;
         }
         return nullptr;
     }
@@ -221,7 +263,7 @@ int main() {
     while (true) {
         WaitForProperty(kLaunchProp, "1");
         booster.setLaunch(true);
-        while (!WaitForProperty(kLaunchProp, "0", kRenewInterval)) booster.renew();
+        while (!WaitForProperty(kLaunchProp, "0", kPropertyPoll)) booster.renew();
         booster.setLaunch(false);
     }
 }

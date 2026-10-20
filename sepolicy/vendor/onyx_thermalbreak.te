@@ -12,5 +12,8 @@ r_dir_file(onyx_thermalbreak, sysfs_thermal)
 allow onyx_thermalbreak sysfs_thermal:file w_file_perms;
 allow onyx_thermalbreak vendor_sysfs_thermal_sconfig:file r_file_perms;
 
+# The gold cluster's current limit
+r_dir_file(onyx_thermalbreak, sysfs_devices_system_cpu)
+
 # Set by the power HAL for LAUNCH and INTERACTION
 get_prop(onyx_thermalbreak, vendor_power_prop)
