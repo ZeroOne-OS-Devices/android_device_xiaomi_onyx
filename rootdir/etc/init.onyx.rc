@@ -41,6 +41,14 @@ on boot
 
     # Create persist for camera calibration data
     mkdir /mnt/vendor/persist/camera 0755 system cameraserver
+
+    # Haptics: load the factory LRA calibration (resonant frequency and oscillator trim) into
+    # the driver, as Xiaomi's vibratorfeature HAL does on stock. Without it the motor is driven
+    # untrimmed. A unit has either the Awinic or the SiH chip, so one pair of copies fails.
+    copy /mnt/vendor/persist/haptics/vib_cal_f0 /sys/bus/i2c/drivers/awinic_haptic/5-005a/f0_save
+    copy /mnt/vendor/persist/haptics/vib_cal_osc /sys/bus/i2c/drivers/awinic_haptic/5-005a/osc_save
+    copy /mnt/vendor/persist/haptics/vib_cal_f0 /sys/bus/i2c/drivers/sih_haptic_688X/5-006b/f0_save
+    copy /mnt/vendor/persist/haptics/vib_cal_osc /sys/bus/i2c/drivers/sih_haptic_688X/5-006b/osc_save
     # XIAOMI ADD: enableForceFullRecoveryForCRC
     chmod 0666 /sys/csiphy_umd_paras/csiphy_umd_paras
     # END: enableForceFullRecoveryForCRC
