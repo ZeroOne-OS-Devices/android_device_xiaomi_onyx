@@ -6,8 +6,10 @@
 #pragma once
 
 #include <aidl/android/hardware/vibrator/BnVibrator.h>
+#include <linux/input.h>
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <vector>
@@ -60,7 +62,7 @@ class Vibrator : public BnVibrator {
                                    const std::shared_ptr<IVibratorCallback>& callback) override;
 
   private:
-    // Stops whatever plays and returns the generation that the next request owns.
+    // Ends pending compositions and waits, and returns the generation the next request owns.
     uint64_t cancel();
     // Waits up to ms; false when a newer request (or off) cancelled the wait.
     bool waitFor(uint64_t generation, int32_t ms);
@@ -69,7 +71,8 @@ class Vibrator : public BnVibrator {
 
     int playWave(uint64_t generation, int16_t waveId, uint16_t magnitude, int32_t* lengthMs);
     int playConstant(uint64_t generation, int32_t timeoutMs);
-    void removeEffectLocked();
+    void stopConstantLocked();
+    int uploadLocked(struct ff_effect* effect, int16_t* slot);
     int writeEvent(uint16_t code, int32_t value);
 
     void composeThread(uint64_t generation, std::vector<CompositeEffect> composite,
@@ -77,7 +80,9 @@ class Vibrator : public BnVibrator {
 
     int mFd = -1;
     std::mutex mDeviceLock;
-    int16_t mEffectId = -1;
+    int16_t mWaveId = -1;
+    int16_t mConstantId = -1;
+    std::chrono::steady_clock::time_point mConstantEnd;
     std::atomic<uint16_t> mMagnitude;
 
     std::mutex mCancelLock;

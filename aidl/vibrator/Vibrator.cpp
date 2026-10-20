@@ -30,7 +30,6 @@ namespace vibrator {
 // The SiH688x and Awinic drivers turn an FF magnitude into a gain of 30..128 with
 // (magnitude - 0x3fff) / 128, so 0x3fff and below all play at the floor of 30.
 static constexpr uint16_t kLightMagnitude = 0x3fff;
-static constexpr uint16_t kMediumMagnitude = 0x5fff;
 static constexpr uint16_t kStrongMagnitude = 0x7fff;
 static constexpr int32_t kMinGain = 30;
 static constexpr int32_t kMaxGain = 128;
@@ -38,6 +37,11 @@ static constexpr int32_t kMaxGain = 128;
 static constexpr int32_t kComposeDelayMaxMs = 1000;
 static constexpr int32_t kComposeSizeMax = 256;
 static constexpr int32_t kDefaultEffectMs = 20;
+// The SiH driver starts a RAM waveform 6..14 ms after the request (kernel log of 123 plays,
+// median 8 ms), and its stop only waits for the first 10 ms of a waveform. Reported lengths
+// and the steps of a composition include this latency, so that the next stop comes after the
+// waveform has played out instead of cutting its last few ms.
+static constexpr int32_t kStartLatencyMs = 14;
 
 static const char* const kHapticsDevices[] = {"si_haptic", "awinic_haptic", "aw8697_haptic"};
 
@@ -58,6 +62,9 @@ static constexpr int16_t kWaveClick = 0;
 static constexpr int16_t kWaveTick = 2;
 static constexpr int16_t kWaveHeavy = 5;
 static constexpr int16_t kWaveShort = 7;
+
+// Lengths of RAM waveforms 0..9, rounded up.
+static constexpr int32_t kWaveLengthMs[] = {15, 19, 18, 16, 16, 18, 13, 13, 20, 18};
 
 static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive) {
     static const std::vector<WaveStep> kNone;
@@ -105,9 +112,22 @@ static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive)
     }
 }
 
+// The effects are waveforms 0..5 in Effect order, except THUD and POP: their ~95 Hz
+// waveforms feel like a double bump when played to the end (Gboard uses THUD for keys).
+static int16_t effectWave(Effect effect) {
+    switch (effect) {
+        case Effect::THUD:
+            return kWaveHeavy;
+        case Effect::POP:
+            return kWaveShort;
+        default:
+            return static_cast<int16_t>(effect);
+    }
+}
+
 static int32_t primitiveDurationMs(CompositePrimitive primitive) {
     int32_t total = 0;
-    for (const auto& step : primitiveSteps(primitive)) total += step.durationMs;
+    for (const auto& step : primitiveSteps(primitive)) total += step.durationMs + kStartLatencyMs;
     return total;
 }
 
@@ -158,9 +178,6 @@ uint64_t Vibrator::cancel() {
         generation = ++mGeneration;
     }
     mCancelCv.notify_all();
-
-    std::lock_guard<std::mutex> lock(mDeviceLock);
-    removeEffectLocked();
     return generation;
 }
 
@@ -191,10 +208,29 @@ int Vibrator::writeEvent(uint16_t code, int32_t value) {
     return 0;
 }
 
-void Vibrator::removeEffectLocked() {
-    if (mFd < 0 || mEffectId < 0) return;
-    if (ioctl(mFd, EVIOCRMFF, mEffectId) < 0) PLOG(ERROR) << "EVIOCRMFF failed";
-    mEffectId = -1;
+// Effects are never removed: the drivers queue a stop on removal and a start on play, and
+// when the two run back to back the stop also sees the new effect active and plays it, so
+// the waveform played twice (kernel log: 703 plays for 547 requests). Each kind of effect
+// reuses one slot instead (a slot keeps its kind), and RAM waveforms stop by themselves; the
+// driver ends the previous one before it plays the next.
+//
+// A constant vibration is stopped explicitly, because the driver holds up any upload until
+// its timer has run out.
+void Vibrator::stopConstantLocked() {
+    if (mFd < 0 || mConstantId < 0) return;
+    if (std::chrono::steady_clock::now() >= mConstantEnd) return;
+    writeEvent(mConstantId, 0);
+    mConstantEnd = {};
+}
+
+int Vibrator::uploadLocked(struct ff_effect* effect, int16_t* slot) {
+    effect->id = *slot;
+    if (ioctl(mFd, EVIOCSFF, effect) < 0) {
+        PLOG(ERROR) << "EVIOCSFF failed for effect type " << effect->type;
+        return -errno;
+    }
+    *slot = effect->id;
+    return 0;
 }
 
 int Vibrator::playWave(uint64_t generation, int16_t waveId, uint16_t magnitude,
@@ -205,35 +241,31 @@ int Vibrator::playWave(uint64_t generation, int16_t waveId, uint16_t magnitude,
         if (lengthMs) *lengthMs = 0;
         return 0;
     }
-    removeEffectLocked();
+    stopConstantLocked();
 
     // The driver returns the play length in data[1] (s) and data[2] (ms).
     int16_t data[3] = {waveId, 0, 0};
     struct ff_effect effect = {};
     effect.type = FF_PERIODIC;
-    effect.id = -1;
     effect.u.periodic.waveform = FF_CUSTOM;
     effect.u.periodic.magnitude = magnitude;
     effect.u.periodic.custom_data = data;
     effect.u.periodic.custom_len = sizeof(data);
-    if (ioctl(mFd, EVIOCSFF, &effect) < 0) {
-        PLOG(ERROR) << "EVIOCSFF failed for wave " << waveId;
-        return -errno;
-    }
-    mEffectId = effect.id;
+    int ret = uploadLocked(&effect, &mWaveId);
+    if (ret) return ret;
 
     if (lengthMs) {
         *lengthMs = data[1] * 1000 + data[2];
         if (*lengthMs <= 0) *lengthMs = kDefaultEffectMs;
     }
-    return writeEvent(mEffectId, 1);
+    return writeEvent(mWaveId, 1);
 }
 
 int Vibrator::playConstant(uint64_t generation, int32_t timeoutMs) {
     std::lock_guard<std::mutex> lock(mDeviceLock);
     if (mGeneration != generation) return -ECANCELED;
     if (mFd < 0) return 0;
-    removeEffectLocked();
+    stopConstantLocked();
 
     // The drivers ignore the constant level and play at the last FF gain, which an effect
     // or primitive may have changed, so set it again.
@@ -243,15 +275,12 @@ int Vibrator::playConstant(uint64_t generation, int32_t timeoutMs) {
 
     struct ff_effect effect = {};
     effect.type = FF_CONSTANT;
-    effect.id = -1;
     effect.u.constant.level = magnitude;
     effect.replay.length = timeoutMs;
-    if (ioctl(mFd, EVIOCSFF, &effect) < 0) {
-        PLOG(ERROR) << "EVIOCSFF failed for constant effect";
-        return -errno;
-    }
-    mEffectId = effect.id;
-    return writeEvent(mEffectId, 1);
+    ret = uploadLocked(&effect, &mConstantId);
+    if (ret) return ret;
+    mConstantEnd = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+    return writeEvent(mConstantId, 1);
 }
 
 ndk::ScopedAStatus Vibrator::getCapabilities(int32_t* _aidl_return) {
@@ -264,6 +293,8 @@ ndk::ScopedAStatus Vibrator::getCapabilities(int32_t* _aidl_return) {
 
 ndk::ScopedAStatus Vibrator::off() {
     cancel();
+    std::lock_guard<std::mutex> lock(mDeviceLock);
+    stopConstantLocked();
     return ndk::ScopedAStatus::ok();
 }
 
@@ -287,25 +318,26 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
     if (std::find(supported.begin(), supported.end(), effect) == supported.end())
         return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
 
-    uint16_t magnitude;
+    // The strengths as on Pixel, spread over the gain range like primitive scales.
+    float intensity;
     switch (strength) {
         case EffectStrength::LIGHT:
-            magnitude = kLightMagnitude;
+            intensity = 0.5f;
             break;
         case EffectStrength::MEDIUM:
-            magnitude = kMediumMagnitude;
+            intensity = 0.7f;
             break;
         case EffectStrength::STRONG:
-            magnitude = kStrongMagnitude;
+            intensity = 1.0f;
             break;
         default:
             return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
     }
 
-    // The supported effects are waveforms 0..5, in Effect order.
-    int32_t lengthMs = 0;
+    int16_t wave = effectWave(effect);
+    int32_t lengthMs = kWaveLengthMs[wave] + kStartLatencyMs;
     uint64_t generation = cancel();
-    if (playWave(generation, static_cast<int16_t>(effect), magnitude, &lengthMs) != 0)
+    if (playWave(generation, wave, magnitudeForScale(intensity), nullptr) != 0)
         return ndk::ScopedAStatus::fromExceptionCode(EX_SERVICE_SPECIFIC);
 
     completeAfter(generation, lengthMs, callback);
@@ -380,7 +412,7 @@ void Vibrator::composeThread(uint64_t generation, std::vector<CompositeEffect> c
                 cancelled = true;
                 break;
             }
-            if (!waitFor(generation, step.durationMs)) {
+            if (!waitFor(generation, step.durationMs + kStartLatencyMs)) {
                 cancelled = true;
                 break;
             }
