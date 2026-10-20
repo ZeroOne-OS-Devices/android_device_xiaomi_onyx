@@ -59,12 +59,12 @@ static const char* const kHapticsDevices[] = {"si_haptic", "awinic_haptic", "aw8
 //   3 THUD, 4 POP   15.8 ms  147..156 Hz (the same waveform)
 //   5 HEAVY_CLICK   17.5 ms  144..298 Hz, kick and brake
 //   7               12.3 ms  230..284 Hz
-// Primitives use the click, tick and heavy click waveforms and leave the lightness to the
-// scale. Waveform 7, well above resonance, played light ticks too weakly.
+// Ticks (the TICK and POP effects, LOW_TICK, LIGHT_TICK and the ramps) play waveform 3, the
+// closest to resonance; waveform 2 below it felt weaker, and waveform 7 above it too weak for
+// the light ticks of recents scrolling. Primitives leave the lightness to the scale.
 static constexpr int16_t kWaveClick = 0;
-static constexpr int16_t kWaveTick = 2;
+static constexpr int16_t kWaveTick = 3;
 static constexpr int16_t kWaveHeavy = 5;
-static constexpr int16_t kWaveShort = 7;
 
 // Lengths of RAM waveforms 0..9, rounded up.
 static constexpr int32_t kWaveLengthMs[] = {15, 19, 18, 16, 16, 18, 13, 13, 20, 18};
@@ -115,14 +115,16 @@ static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive)
     }
 }
 
-// The effects are waveforms 0..5 in Effect order, except THUD and POP, which play the heavy
-// click and waveform 7. Chosen by feel: Gboard plays THUD for every key.
+// The effects are waveforms 0..5 in Effect order, except TICK and POP, which play the tick
+// waveform, and THUD, which plays the heavy click (chosen by feel: Gboard plays THUD for every
+// key).
 static int16_t effectWave(Effect effect) {
     switch (effect) {
         case Effect::THUD:
             return kWaveHeavy;
+        case Effect::TICK:
         case Effect::POP:
-            return kWaveShort;
+            return kWaveTick;
         default:
             return static_cast<int16_t>(effect);
     }
