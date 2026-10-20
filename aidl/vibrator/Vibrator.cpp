@@ -159,8 +159,11 @@ uint64_t Vibrator::cancel() {
     }
     mCancelCv.notify_all();
 
+    // A RAM waveform lasts at most ~20 ms and stops by itself. The framework calls off() once
+    // the length it was told has passed, counted from the request, but the driver starts the
+    // waveform 5..17 ms later, so stopping it here cut taps short by varying amounts.
     std::lock_guard<std::mutex> lock(mDeviceLock);
-    removeEffectLocked();
+    if (mEffectIsConstant) removeEffectLocked();
     return generation;
 }
 
@@ -221,6 +224,7 @@ int Vibrator::playWave(uint64_t generation, int16_t waveId, uint16_t magnitude,
         return -errno;
     }
     mEffectId = effect.id;
+    mEffectIsConstant = false;
 
     if (lengthMs) {
         *lengthMs = data[1] * 1000 + data[2];
@@ -251,6 +255,7 @@ int Vibrator::playConstant(uint64_t generation, int32_t timeoutMs) {
         return -errno;
     }
     mEffectId = effect.id;
+    mEffectIsConstant = true;
     return writeEvent(mEffectId, 1);
 }
 
