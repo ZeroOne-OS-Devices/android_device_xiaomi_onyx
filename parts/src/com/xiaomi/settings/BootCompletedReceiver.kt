@@ -8,6 +8,7 @@ package com.xiaomi.settings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.provider.Settings
 import android.util.Log
 import com.xiaomi.settings.display.ColorService
 
@@ -27,10 +28,27 @@ class BootCompletedReceiver : BroadcastReceiver() {
     private fun onLockedBootCompleted(context: Context) {
         // Display
         ColorService.startService(context)
+
+        // Status bar
+        showImsIconsByDefault(context)
+    }
+
+    // SystemUI shows the HD (VoLTE/VoNR) and Wi-Fi calling icons only when these tuner keys are
+    // set, and its own default is off. Turn them on once; a value that is already there (the
+    // user's choice, or what the tuner page stored) is left alone.
+    private fun showImsIconsByDefault(context: Context) {
+        val resolver = context.contentResolver
+        for (key in IMS_ICON_KEYS) {
+            if (Settings.Secure.getString(resolver, key) == null) {
+                Settings.Secure.putString(resolver, key, "1")
+            }
+        }
     }
 
     companion object {
         private const val TAG = "BootReceiver"
         private val DEBUG = Log.isLoggable(TAG, Log.DEBUG)
+
+        private val IMS_ICON_KEYS = listOf("status_bar_show_hd_calling", "status_bar_show_vowifi")
     }
 }
