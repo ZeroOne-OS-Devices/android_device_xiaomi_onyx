@@ -51,16 +51,16 @@ static const char* const kHapticsDevices[] = {"si_haptic", "awinic_haptic", "aw8
 #define test_bit(bit, array) ((array)[(bit) / 8] & (1 << ((bit) % 8)))
 
 // Waveforms in aw8697_haptic.bin, which both drivers load into the chip's RAM. A FF_PERIODIC
-// custom effect with ID n plays waveform n. Measured lengths and main frequency (the LRA
-// resonates near 175 Hz):
-//   0 CLICK        14.5 ms  ~275 Hz, decaying
-//   2 TICK         17.6 ms  ~170 Hz
-//   3 THUD         15.8 ms   ~95 Hz
-//   4 POP          15.8 ms   ~95 Hz
-//   5 HEAVY_CLICK  17.5 ms  ~171 Hz
-//   7              12.3 ms  ~203 Hz
-// The ~95 Hz waveforms are far below resonance and barely move the motor, so primitives
-// use the waveforms near 175 Hz and leave the lightness to the scale.
+// custom effect with ID n plays waveform n. Lengths, and the frequencies of their half cycles
+// after the SiH trim (the LRA resonates at ~173 Hz):
+//   0 CLICK         14.5 ms  191..339 Hz, kick and brake
+//   1 DOUBLE_CLICK  18.9 ms  170..200 Hz, two kicks
+//   2 TICK          17.6 ms  105..140 Hz
+//   3 THUD, 4 POP   15.8 ms  147..156 Hz (the same waveform)
+//   5 HEAVY_CLICK   17.5 ms  144..298 Hz, kick and brake
+//   7               12.3 ms  230..284 Hz
+// Primitives use the click, tick and heavy click waveforms and leave the lightness to the
+// scale. Waveform 7, well above resonance, played light ticks too weakly.
 static constexpr int16_t kWaveClick = 0;
 static constexpr int16_t kWaveTick = 2;
 static constexpr int16_t kWaveHeavy = 5;
@@ -90,7 +90,7 @@ static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive)
     static const std::vector<WaveStep> kQuickFall = {
             {kWaveTick, 1.0f, 18}, {kWaveTick, 0.75f, 18}, {kWaveTick, 0.5f, 18},
             {kWaveTick, 0.3f, 18}};
-    static const std::vector<WaveStep> kLightTick = {{kWaveShort, 1.0f, 13}};
+    static const std::vector<WaveStep> kLightTick = {{kWaveTick, 1.0f, 18}};
     static const std::vector<WaveStep> kLowTick = {{kWaveTick, 1.0f, 18}};
 
     switch (primitive) {
@@ -115,8 +115,8 @@ static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive)
     }
 }
 
-// The effects are waveforms 0..5 in Effect order, except THUD and POP: their ~95 Hz
-// waveforms feel like a double bump when played to the end (Gboard uses THUD for keys).
+// The effects are waveforms 0..5 in Effect order, except THUD and POP, which play the heavy
+// click and waveform 7. Chosen by feel: Gboard plays THUD for every key.
 static int16_t effectWave(Effect effect) {
     switch (effect) {
         case Effect::THUD:
