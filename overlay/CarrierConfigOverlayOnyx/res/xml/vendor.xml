@@ -12855,6 +12855,7 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     <!--孟加拉 Bangladesh Airtel-->
     <carrier_config mcc="470" mnc="07">
         <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
     </carrier_config>
     <!--孟加拉 Bangladesh Robi-->
     <carrier_config mcc="470" mnc="02">
@@ -12863,6 +12864,12 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
     </carrier_config>
     <!--孟加拉 Bangladesh Grameenphone-->
     <carrier_config mcc="470" mnc="01">
+        <boolean name="carrier_volte_available_bool" value="true" />
+        <boolean name="carrier_wfc_ims_available_bool" value="true" />
+        <boolean name="carrier_vt_available_bool" value="true" />
+    </carrier_config>
+    <!--孟加拉 Bangladesh Teletalk-->
+    <carrier_config mcc="470" mnc="04">
         <boolean name="carrier_volte_available_bool" value="true" />
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_vt_available_bool" value="true" />
@@ -13551,6 +13558,7 @@ filtering rules are the same as those in carrier_config*.xml_utils files. This
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
         <boolean name="carrier_vt_available_bool" value="true" />
     </carrier_config>
+    <!--孟加拉 Bangladesh Banglalink-->
     <carrier_config mcc="470" mnc="03">
         <boolean name="carrier_volte_available_bool" value="true" />
         <boolean name="carrier_wfc_ims_available_bool" value="true" />
