@@ -724,11 +724,4 @@
     <!-- Default value for fp screen off unlock toggle, it only works for the devices that support
          fp screen off unlock-->
     <bool name="config_screen_off_udfps_default_on">true</bool>
-
-    <!-- Freeform windows (ZeroEngine's floating apps) only get a caption bar, drag and resize
-         while they are in a desk. Without these two WM Shell treats the internal display as unable
-         to host desktops and logs "No desk available, freeform task not recovered". Desktop mode
-         stays opt-in: config_enterDesktopByDefaultOnFreeformDisplay is left false. -->
-    <bool name="config_isDesktopModeSupported">true</bool>
-    <bool name="config_canInternalDisplayHostDesktops">true</bool>
 </resources>
