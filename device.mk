@@ -526,6 +526,11 @@ PRODUCT_COPY_FILES += \
 # Game engine (replaces GameSpace)
 $(call inherit-product-if-exists, packages/apps/ZeroEngine/zeroengine.mk)
 
+# ZeroEngine opens apps in floating windows over games. The WM shell only sets up freeform
+# windows (and their caption to move and resize them) when freeform support is on at boot.
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.software.freeform_window_management.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.freeform_window_management.xml
+
 # Vendor
 $(call inherit-product, vendor/xiaomi/onyx/onyx-vendor.mk)
 
