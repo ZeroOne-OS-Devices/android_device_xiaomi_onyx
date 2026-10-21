@@ -47,8 +47,8 @@ static constexpr char kLaunchProp[] = "vendor.powerhal.onyx.interaction";
 static constexpr char kBoostNode[] = "/sys/devices/virtual/thermal/thermal_message/boost";
 static constexpr char kBoardTempNode[] =
         "/sys/devices/virtual/thermal/thermal_message/board_sensor_temp";
-// The thermal scenario NotGameTurbo picks: 0 normal (everyday apps), 18..20 game. Camera, video
-// and navigation keep their own limits.
+// The thermal scenario ZeroEngine picks: 0 normal (everyday apps, and games on Balanced or Battery
+// saver), 18..20 game (games on Performance). Camera, video and navigation keep their own limits.
 static constexpr char kScenarioNode[] = "/sys/devices/virtual/thermal/thermal_message/sconfig";
 
 struct Tier {

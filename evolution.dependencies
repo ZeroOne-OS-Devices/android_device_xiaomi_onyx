@@ -40,8 +40,8 @@
     "remote": "github-non-los"
   },
   {
-    "repository": "fakhrads/android_packages_apps_NotGameTurbo",
-    "target_path": "packages/apps/NotGameTurbo",
+    "repository": "fakhrads/android_packages_apps_ZeroEngine",
+    "target_path": "packages/apps/ZeroEngine",
     "branch": "evo-cnb",
     "remote": "github-non-los"
   },
