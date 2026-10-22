@@ -17,6 +17,9 @@ $(call inherit-product, device/xiaomi/onyx/device.mk)
 TARGET_SCREEN_HEIGHT := 2772
 TARGET_SCREEN_WIDTH := 1280
 
+# Evolution X
+TARGET_HAS_UDFPS := true
+
 PRODUCT_NAME := lineage_onyx
 PRODUCT_DEVICE := onyx
 PRODUCT_MANUFACTURER := Xiaomi
