@@ -13,6 +13,7 @@
 #include <poll.h>
 #include <sys/ioctl.h>
 #include <fstream>
+#include <mutex>
 #include <thread>
 
 #include <display/drm/mi_disp.h>
@@ -142,8 +143,15 @@ class XiaomiOnyxUdfpsHandler : public UdfpsHandler {
         }).detach();
     }
 
+    // The finger events come from several threads (the fingerprint HAL callbacks and the binder
+    // thread), and one touch ends in several of them (acquired, authenticated, cancel). Taking
+    // the lock keeps the touch and display requests in order, and the local HBM is only
+    // switched off once per touch, so the panel does not get a second request at the moment the
+    // display is changing state.
     void onFingerDown(uint32_t /*x*/, uint32_t /*y*/, float /*minor*/, float /*major*/) {
+        std::lock_guard<std::mutex> lock(mLock);
         if (mAuthSuccess) return;
+        mFingerDown = true;
         LOG(INFO) << __func__;
         mDevice->extCmd(mDevice, COMMAND_FOD_PRESS_STATUS, PARAM_FOD_PRESSED);
 
@@ -161,6 +169,12 @@ class XiaomiOnyxUdfpsHandler : public UdfpsHandler {
     }
 
     void onFingerUp() {
+        std::lock_guard<std::mutex> lock(mLock);
+        if (!mFingerDown) {
+            LOG(INFO) << __func__ << ": already up, skipped";
+            return;
+        }
+        mFingerDown = false;
         LOG(INFO) << __func__;
         mDevice->extCmd(mDevice, COMMAND_FOD_PRESS_STATUS, PARAM_FOD_RELEASED);
 
@@ -203,10 +217,14 @@ class XiaomiOnyxUdfpsHandler : public UdfpsHandler {
     }
 
     void onAuthenticationSucceeded() {
-        mAuthSuccess = true;
+        {
+            std::lock_guard<std::mutex> lock(mLock);
+            mAuthSuccess = true;
+        }
         onFingerUp();
         std::thread([this]() {
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            std::lock_guard<std::mutex> lock(mLock);
             mAuthSuccess = false;
         }).detach();
     }
@@ -217,7 +235,10 @@ class XiaomiOnyxUdfpsHandler : public UdfpsHandler {
     fingerprint_device_t* mDevice;
     android::base::unique_fd touch_fd_;
     android::base::unique_fd disp_fd_;
+    std::mutex mLock;
+    // Both guarded by mLock
     bool mAuthSuccess = false;
+    bool mFingerDown = false;
 };
 
 static UdfpsHandler* create() {
