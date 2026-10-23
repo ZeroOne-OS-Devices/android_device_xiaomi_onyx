@@ -1,0 +1,43 @@
+From a1b2c3d4e5f60718293041526374859607182930 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Fri, 23 Oct 2026 19:15:00 +0700
+Subject: [PATCH] NotificationBackgroundView: Allow async row inflation off-main
+
+When notifications are inflated asynchronously via AsyncRowInflater
+on the NotifInflation worker thread, onFinishInflate() calls
+initBackground() which invokes setBlurBackgroundEnabled().
+Assert.isMainThread() throws an IllegalStateException, causing
+AsyncRowInflater to fail and synchronously re-inflate the notification
+on the UI thread, adding jank and CPU load.
+
+If setBlurBackgroundEnabled() is called from a non-main thread, post
+it to the view handler so it runs safely on the UI thread once inflated.
+---
+ .../statusbar/notification/row/NotificationBackgroundView.java | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java
+index a4c71815a..58882f8d9 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/row/NotificationBackgroundView.java
+@@ -29,6 +29,7 @@ import android.graphics.drawable.Drawable;
+ import android.graphics.drawable.GradientDrawable;
+ import android.graphics.drawable.LayerDrawable;
+ import android.graphics.drawable.RippleDrawable;
++import android.os.Looper;
+ import android.util.AttributeSet;
+ import android.view.View;
+ 
+@@ -344,6 +345,10 @@ public class NotificationBackgroundView extends View implements Dumpable,
+         if (!lockscreenBlurForNotifications()) {
+             return;
+         }
++        if (Looper.myLooper() != Looper.getMainLooper()) {
++            post(() -> setBlurBackgroundEnabled(enabled));
++            return;
++        }
+         Assert.isMainThread();
+ 
+         if (enabled && mBackgroundBlurDrawable == null) {
+-- 
+2.39.5

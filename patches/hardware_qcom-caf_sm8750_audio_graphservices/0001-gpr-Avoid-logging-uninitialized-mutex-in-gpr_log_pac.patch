@@ -1,0 +1,81 @@
+From d48a73518e381014562095810239102482390145 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Fri, 23 Oct 2026 19:00:00 +0700
+Subject: [PATCH] gpr: Avoid locking uninitialized mutex and logcat spam in gpr_log_packet
+
+When GPR packet logging is uninitialized or disabled, gpr_log_history_mutex
+remains NULL. Calling gpr_log_packet() during deep buffer media playback
+causes repeated calls to ar_osal_mutex_lock(NULL), spamming logcat with
+thousands of "COMU: ar_osal_mutex_lock: ar_osal_mutex is NULL" error
+messages per second and causing excessive CPU spinning and battery drain.
+
+Guard gpr_log_packet() to return early when gpr_log_history_mutex is NULL,
+and silence error spam in ar_osal_mutex functions when passed NULL.
+---
+ ar_osal/src/linux/ar_osal_mutex.c      | 3 ---
+ gpr/ext/logging/src/gpr_log_adsp.c     | 5 +++++
+ gpr/ext/logging/src/gpr_log_generic.c  | 5 +++++
+ 3 files changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/ar_osal/src/linux/ar_osal_mutex.c b/ar_osal/src/linux/ar_osal_mutex.c
+index 28be371..a5342a7 100644
+--- a/ar_osal/src/linux/ar_osal_mutex.c
++++ b/ar_osal/src/linux/ar_osal_mutex.c
+@@ -107,7 +107,6 @@ int32_t ar_osal_mutex_lock(_In_ ar_osal_mutex_t ar_osal_mutex)
+     osal_int_mutex_t *the_mutex = ar_osal_mutex;
+
+     if (NULL == the_mutex) {
+-        AR_LOG_ERR(AR_OSAL_MUTEX_LOG_TAG,"%s: ar_osal_mutex is NULL\n", __func__);
+         return AR_EBADPARAM;
+     }
+
+@@ -124,7 +123,6 @@ int32_t ar_osal_mutex_try_lock(_In_ ar_osal_mutex_t ar_osal_mutex)
+     osal_int_mutex_t *the_mutex = ar_osal_mutex;
+
+     if (NULL == the_mutex) {
+-        AR_LOG_ERR(AR_OSAL_MUTEX_LOG_TAG,"%s: ar_osal_mutex is NULL\n", __func__);
+         return AR_EBADPARAM;
+     }
+
+@@ -141,7 +139,6 @@ int32_t ar_osal_mutex_unlock(_In_ ar_osal_mutex_t ar_osal_mutex)
+     osal_int_mutex_t *the_mutex = ar_osal_mutex;
+
+     if (NULL == the_mutex) {
+-        AR_LOG_ERR(AR_OSAL_MUTEX_LOG_TAG,"%s: ar_osal_mutex is NULL\n", __func__);
+         return AR_EBADPARAM;
+     }
+
+diff --git a/gpr/ext/logging/src/gpr_log_adsp.c b/gpr/ext/logging/src/gpr_log_adsp.c
+index 92c81fa..a1b8ec3 100644
+--- a/gpr/ext/logging/src/gpr_log_adsp.c
++++ b/gpr/ext/logging/src/gpr_log_adsp.c
+@@ -137,6 +137,11 @@ GPR_INTERNAL int32_t gpr_log_packet(gpr_packet_t *packet)
+    uint16_t           src_domain_id;
+    gpr_log_history_t *gpr_log_history;
+
++   if (NULL == gpr_log_history_mutex)
++   {
++      return AR_EOK;
++   }
++
+    uint64_t time = ar_timer_get_time_in_us();
+
+    src_domain_id = packet->src_domain_id;
+diff --git a/gpr/ext/logging/src/gpr_log_generic.c b/gpr/ext/logging/src/gpr_log_generic.c
+index b0922c2..b757e24 100644
+--- a/gpr/ext/logging/src/gpr_log_generic.c
++++ b/gpr/ext/logging/src/gpr_log_generic.c
+@@ -123,6 +123,11 @@ GPR_INTERNAL int32_t gpr_log_packet(gpr_packet_t *packet)
+    uint32_t packet_size;
+    uint32_t marker;
+
++   if (NULL == gpr_log_history_mutex)
++   {
++      return AR_EOK;
++   }
++
+    uint64_t time = ar_timer_get_time_in_us();
+
+    packet_size = GPR_PKT_GET_PACKET_BYTE_SIZE(packet->header);
+-- 
+2.39.5
