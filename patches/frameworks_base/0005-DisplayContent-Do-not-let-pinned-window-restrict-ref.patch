@@ -1,0 +1,57 @@
+From 8192830192830192830192830192830192830192 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Sat, 24 Oct 2026 05:40:00 +0700
+Subject: [PATCH] DisplayContent: Do not let pinned windows restrict display refresh rate
+
+When video call apps (e.g. WhatsApp, Telegram, Meet) are minimized into
+Picture-in-Picture (PiP / pinned window mode), CameraServiceProxy or the app
+requests a lower refresh rate (e.g. 60 Hz).
+
+Because PiP windows sit on top of the window hierarchy, DisplayContent
+evaluates them first during top-to-bottom window traversal. While preferredModeId
+properly guards against inPinnedWindowingMode(), preferredRefreshRate,
+preferredMinRefreshRate, and preferredMaxRefreshRate lacked this check, causing
+the entire display to be throttled to 60 FPS while scrolling in foreground apps.
+
+Ignore refresh rate preferences from windows in pinned windowing mode so the
+active foreground application can run at full display refresh rate.
+---
+ .../core/java/com/android/server/wm/DisplayContent.java   | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/services/core/java/com/android/server/wm/DisplayContent.java b/services/core/java/com/android/server/wm/DisplayContent.java
+index 0b1612067..7d4c82721 100644
+--- a/services/core/java/com/android/server/wm/DisplayContent.java
++++ b/services/core/java/com/android/server/wm/DisplayContent.java
+@@ -1184,7 +1184,8 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
+                     mTmpApplySurfaceChangesTransactionState.syswin = true;
+                 }
+                 if (mTmpApplySurfaceChangesTransactionState.preferredRefreshRate == 0
+-                        && w.mAttrs.preferredRefreshRate != 0) {
++                        && w.mAttrs.preferredRefreshRate != 0
++                        && !w.inPinnedWindowingMode()) {
+                     mTmpApplySurfaceChangesTransactionState.preferredRefreshRate
+                             = w.mAttrs.preferredRefreshRate;
+                 }
+@@ -1207,7 +1208,8 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
+                 final float preferredMinRefreshRate = refreshRatePolicy
+                         .getPreferredMinRefreshRate(w);
+                 if (mTmpApplySurfaceChangesTransactionState.preferredMinRefreshRate == 0
+-                        && preferredMinRefreshRate != 0) {
++                        && preferredMinRefreshRate != 0
++                        && !w.inPinnedWindowingMode()) {
+                     mTmpApplySurfaceChangesTransactionState.preferredMinRefreshRate =
+                             preferredMinRefreshRate;
+                 }
+@@ -1215,7 +1217,8 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
+                 final float preferredMaxRefreshRate = refreshRatePolicy
+                         .getPreferredMaxRefreshRate(w);
+                 if (mTmpApplySurfaceChangesTransactionState.preferredMaxRefreshRate == 0
+-                        && preferredMaxRefreshRate != 0) {
++                        && preferredMaxRefreshRate != 0
++                        && !w.inPinnedWindowingMode()) {
+                     mTmpApplySurfaceChangesTransactionState.preferredMaxRefreshRate =
+                             preferredMaxRefreshRate;
+                 }
+-- 
+2.43.0
