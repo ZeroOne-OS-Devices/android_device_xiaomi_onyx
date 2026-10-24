@@ -41,6 +41,15 @@ on boot
     chown system system /sys/kernel/kprofiles/kp_mode
     chmod 0666 /sys/kernel/kprofiles/kp_mode
 
+    # MCA charging control (BypassCharging & Quick Charge unblock)
+    chown system system /sys/class/xm_power/charger/smart_charge/smart_night
+    chmod 0660 /sys/class/xm_power/charger/smart_charge/smart_night
+    chown system system /sys/class/xm_power/charger/smart_charge/smart_chg
+    chmod 0660 /sys/class/xm_power/charger/smart_charge/smart_chg
+    chown system system /sys/class/xm_power/charger/charge_interface/ichg_limit
+    chmod 0666 /sys/class/xm_power/charger/charge_interface/ichg_limit
+    write /sys/class/xm_power/charger/smart_charge/smart_chg 16
+
     # Power HAL raises the GPU floor while SurfaceFlinger composes blur (EXPENSIVE_RENDERING)
     chown system system /sys/class/kgsl/kgsl-3d0/min_clock_mhz
     chmod 0664 /sys/class/kgsl/kgsl-3d0/min_clock_mhz
@@ -211,15 +220,6 @@ on post-fs-data
 
     chmod 0662 /dev/miev
     restorecon /dev/miev
-
-on property:dev.bootcomplete=1
-    chown system system /sys/class/xm_power/charger/smart_charge/smart_night
-    chmod 0660 /sys/class/xm_power/charger/smart_charge/smart_night
-    chown system system /sys/class/xm_power/charger/smart_charge/smart_chg
-    chmod 0660 /sys/class/xm_power/charger/smart_charge/smart_chg
-    # BypassCharging fast charging limit. It runs as an app uid; SELinux (vendor_sysfs_charge_limit)
-    # keeps everything but platform and system apps out.
-    chmod 0666 /sys/class/xm_power/charger/charge_interface/ichg_limit
 
 # ABL only enters off-mode charging when power_off_mode in the charger partition is 1,
 # and the MCA driver resets it on every boot. Set it on shutdown like MiuiBatteryServiceImpl.
