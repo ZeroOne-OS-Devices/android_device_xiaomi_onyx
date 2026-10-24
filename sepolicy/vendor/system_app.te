@@ -1,2 +1,3 @@
 # Allow KProfiles to be adjusted by a system app (ZeroEngine)
+allow system_app sysfs_kprofiles:dir r_dir_perms;
 allow system_app sysfs_kprofiles:file rw_file_perms;
