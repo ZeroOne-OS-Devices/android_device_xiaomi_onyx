@@ -14,9 +14,9 @@ allow vendor_init migt_dev:chr_file getattr;
 
 # KProfiles
 allow init sysfs_kprofiles:dir r_dir_perms;
-allow init sysfs_kprofiles:file rw_file_perms;
+allow init sysfs_kprofiles:file { rw_file_perms setattr };
 
 # MCA charging control
 allow init vendor_sysfs_xm_power:dir r_dir_perms;
-allow init vendor_sysfs_xm_power:file rw_file_perms;
-allow init vendor_sysfs_charge_limit:file rw_file_perms;
+allow init vendor_sysfs_xm_power:file { rw_file_perms setattr };
+allow init vendor_sysfs_charge_limit:file { rw_file_perms setattr };
