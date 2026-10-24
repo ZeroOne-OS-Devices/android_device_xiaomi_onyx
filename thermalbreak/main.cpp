@@ -63,12 +63,12 @@ static constexpr char kGoldMaxNode[] = "/sys/devices/system/cpu/cpufreq/policy2/
 // cluster is held at 2016 MHz anyway, and the stock targets for it would lower that. The boost
 // overrides mi_thermald's limits for a hot phone too (at 43 C the normal profile allowed
 // 1.4..1.8 GHz), so from 45 C up there is none and its own limits hold.
+// Tuned sweet spot: moderate boost frequencies for efficient thermals while preserving 120Hz smoothness.
 static constexpr Tier kNormalTiers[] = {
-        {37000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
-        {39000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
+        {38000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
         {41000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
         {43000, 2323200, "cpu2:2323200 cpu5:2323200 cpu7:2515200"},
-        {45000, 2073600, "cpu2:2073600 cpu5:2073600 cpu7:2284800"},
+        {44000, 2073600, "cpu2:2073600 cpu5:2073600 cpu7:2284800"},
 };
 
 // The game profile allows everything up to ~35 C, then 2208/2323/2400 MHz up to 41 C and
@@ -88,7 +88,8 @@ static constexpr auto kRenewInterval = 1s;
 // release after 54 ms or ~970 ms with a 1 s timeout), so it waits in short steps.
 static constexpr auto kPropertyPoll = 250ms;
 // A touch keeps the boost for this long after its last event, which covers a fling.
-static constexpr auto kTouchHold = 1500ms;
+// Sweet spot: 1100ms maintains smoothness through full inertial fling without idle battery waste.
+static constexpr auto kTouchHold = 1100ms;
 // While a finger moves, events are read in batches at this interval instead of one by one.
 static constexpr auto kTouchBatch = 50ms;
 
