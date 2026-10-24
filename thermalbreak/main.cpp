@@ -63,12 +63,13 @@ static constexpr char kGoldMaxNode[] = "/sys/devices/system/cpu/cpufreq/policy2/
 // cluster is held at 2016 MHz anyway, and the stock targets for it would lower that. The boost
 // overrides mi_thermald's limits for a hot phone too (at 43 C the normal profile allowed
 // 1.4..1.8 GHz), so from 45 C up there is none and its own limits hold.
-// Tuned sweet spot: moderate boost frequencies for efficient thermals while preserving 120Hz smoothness.
+// Tuned sweet spot: cap normal boost frequencies at the SD8s Gen 4 V/F knee
+// (Mid: 1920 MHz, Prime: 2515 MHz) for maximum battery efficiency without losing 120Hz smoothness.
 static constexpr Tier kNormalTiers[] = {
-        {38000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
-        {41000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
-        {43000, 2323200, "cpu2:2323200 cpu5:2323200 cpu7:2515200"},
-        {44000, 2073600, "cpu2:2073600 cpu5:2073600 cpu7:2284800"},
+        {38000, 1920000, "cpu2:1920000 cpu5:1920000 cpu7:2515200"},
+        {41000, 1824000, "cpu2:1824000 cpu5:1824000 cpu7:2400000"},
+        {43000, 1632000, "cpu2:1632000 cpu5:1632000 cpu7:2169600"},
+        {44000, 1401600, "cpu2:1401600 cpu5:1401600 cpu7:1920000"},
 };
 
 // The game profile allows everything up to ~35 C, then 2208/2323/2400 MHz up to 41 C and
