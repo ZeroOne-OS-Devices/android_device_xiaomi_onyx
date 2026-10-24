@@ -492,7 +492,7 @@
             "PowerHint": "INTERACTION",
             "Node": "OnyxInteraction",
             "Value": "1",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "LAUNCH",
@@ -504,138 +504,138 @@
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy0WaltAdaptiveHighFreq",
             "Value": "1785600",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy0WaltAdaptiveLowFreq",
             "Value": "1516800",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy0WaltAdaptiveLevel1",
             "Value": "748800",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy2WaltAdaptiveHighFreq",
             "Value": "1824000",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy2WaltAdaptiveLowFreq",
             "Value": "1516800",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy2WaltAdaptiveLevel1",
             "Value": "1056000",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy5WaltAdaptiveHighFreq",
             "Value": "1824000",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy5WaltAdaptiveLowFreq",
             "Value": "1516800",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy5WaltAdaptiveLevel1",
             "Value": "1056000",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy7WaltAdaptiveHighFreq",
             "Value": "1363200",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy7WaltAdaptiveLowFreq",
             "Value": "1094400",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpufreqPolicy7WaltAdaptiveLevel1",
             "Value": "1094400",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "procSysWaltSchedBoost",
             "Value": "2",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpu0CoreCtlMinCpus",
             "Value": "3",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "procSysWaltSchedBusyHysteresisEnableCpus",
             "Value": "252",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "procSysWaltSchedBusyHystNs",
             "Value": "39",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpu0CoreCtlEnable",
             "Value": "0",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuCpu5CoreCtlEnable",
             "Value": "0",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "sysDevicesSystemCpuBusDcvsLlcc240b7400QcomBwmonLlccMaxFreq",
             "Value": "933000",
-            "Duration": 0
+            "Duration": 120
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "UclampTAMin",
-            "Duration": 0,
+            "Duration": 120,
             "Value": "30"
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "UclampFGMin",
-            "Duration": 0,
+            "Duration": 120,
             "Value": "30"
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "UclampTALatency",
-            "Duration": 0,
+            "Duration": 120,
             "Value": "1"
         },
         {
             "PowerHint": "INTERACTION",
             "Node": "UclampFGLatency",
-            "Duration": 0,
+            "Duration": 120,
             "Value": "1"
         },
         {
