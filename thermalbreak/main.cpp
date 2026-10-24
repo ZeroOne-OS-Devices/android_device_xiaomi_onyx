@@ -62,11 +62,13 @@ static constexpr char kGoldMaxNode[] = "/sys/devices/system/cpu/cpufreq/policy2/
 // The scroll entries of the stock config, for the gold and prime clusters only: the little
 // cluster is held at 2016 MHz anyway, and the stock targets for it would lower that. The boost
 // overrides mi_thermald's limits for a hot phone too (at 43 C the normal profile allowed
-// 1.4..1.8 GHz), so from 41 C up there is none and its own limits hold to prevent overheating.
+// 1.4..1.8 GHz), so from 45 C up there is none and its own limits hold.
 static constexpr Tier kNormalTiers[] = {
-        {37000, 2611200, "cpu2:2611200 cpu5:2438400 cpu7:2515200"},
-        {39000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2380800"},
-        {41000, 2227200, "cpu2:2227200 cpu5:2227200 cpu7:2169600"},
+        {37000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
+        {39000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
+        {41000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
+        {43000, 2323200, "cpu2:2323200 cpu5:2323200 cpu7:2515200"},
+        {45000, 2073600, "cpu2:2073600 cpu5:2073600 cpu7:2284800"},
 };
 
 // The game profile allows everything up to ~35 C, then 2208/2323/2400 MHz up to 41 C and
@@ -78,14 +80,15 @@ static constexpr Tier kGameTiers[] = {
         {45000, 2323200, "cpu2:2323200 cpu5:2323200 cpu7:2515200"},
 };
 
-// The boost is renewed while it is wanted, and expires within 500ms if not renewed.
-static constexpr int kBoostTimeMs = 500;
-static constexpr auto kRenewInterval = 250ms;
+// The boost is renewed every second while it is wanted, so it ends by itself within a few
+// seconds if this daemon dies.
+static constexpr int kBoostTimeMs = 3000;
+static constexpr auto kRenewInterval = 1s;
 // WaitForProperty sometimes reports the end of LAUNCH only when its timeout runs out (measured
 // release after 54 ms or ~970 ms with a 1 s timeout), so it waits in short steps.
 static constexpr auto kPropertyPoll = 250ms;
 // A touch keeps the boost for this long after its last event, which covers a fling.
-static constexpr auto kTouchHold = 350ms;
+static constexpr auto kTouchHold = 1500ms;
 // While a finger moves, events are read in batches at this interval instead of one by one.
 static constexpr auto kTouchBatch = 50ms;
 
