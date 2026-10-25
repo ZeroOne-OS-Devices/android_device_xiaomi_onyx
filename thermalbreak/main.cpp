@@ -72,13 +72,14 @@ static constexpr Tier kNormalTiers[] = {
         {44000, 1401600, "cpu2:1401600 cpu5:1401600 cpu7:1920000"},
 };
 
-// The game profile allows everything up to ~35 C, then 2208/2323/2400 MHz up to 41 C and
-// 1920..2073 MHz at 43 C. While a game is touched, lift it one entry above the normal tiers.
+// The game profile: tuned at the SD8s Gen 4 gaming V/F knee (Gold: 2208 MHz, Prime: 2515 MHz)
+// to prevent excessive heat and thermal throttling under sustained touch (e.g. MOBA/FPS gaming).
+// From 44 C up, boost is disabled and mi_thermald's own limits hold.
 static constexpr Tier kGameTiers[] = {
-        {39000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
-        {41000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
-        {43000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
-        {45000, 2323200, "cpu2:2323200 cpu5:2323200 cpu7:2515200"},
+        {39000, 2208000, "cpu2:2208000 cpu5:2208000 cpu7:2515200"},
+        {41000, 1920000, "cpu2:1920000 cpu5:1920000 cpu7:2400000"},
+        {43000, 1824000, "cpu2:1824000 cpu5:1824000 cpu7:2169600"},
+        {44000, 1632000, "cpu2:1632000 cpu5:1632000 cpu7:1920000"},
 };
 
 // The boost is renewed every second while it is wanted, so it ends by itself within a few
