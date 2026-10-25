@@ -59,27 +59,24 @@ struct Tier {
 
 static constexpr char kGoldMaxNode[] = "/sys/devices/system/cpu/cpufreq/policy2/scaling_max_freq";
 
-// The scroll entries of the stock config, for the gold and prime clusters only: the little
-// cluster is held at 2016 MHz anyway, and the stock targets for it would lower that. The boost
-// overrides mi_thermald's limits for a hot phone too (at 43 C the normal profile allowed
-// 1.4..1.8 GHz), so from 45 C up there is none and its own limits hold.
-// Tuned sweet spot: cap normal boost frequencies at the SD8s Gen 4 V/F knee
-// (Mid: 1920 MHz, Prime: 2515 MHz) for maximum battery efficiency without losing 120Hz smoothness.
+// Normal profile (everyday apps, and games on Balanced or Battery):
+// Only boost Gold clusters (A720) up to sweet spot efficiency. Prime X4 (cpu7) is NEVER boosted
+// here to prevent continuous touch heating in games (e.g. MOBA virtual joysticks) and everyday scrolling.
+// Above 42 C, normal boost is completely disabled to allow natural thermal dissipation.
 static constexpr Tier kNormalTiers[] = {
-        {38000, 1920000, "cpu2:1920000 cpu5:1920000 cpu7:2515200"},
-        {41000, 1824000, "cpu2:1824000 cpu5:1824000 cpu7:2400000"},
-        {43000, 1632000, "cpu2:1632000 cpu5:1632000 cpu7:2169600"},
-        {44000, 1401600, "cpu2:1401600 cpu5:1401600 cpu7:1920000"},
+        {38000, 1824000, "cpu2:1824000 cpu5:1824000"},
+        {40000, 1632000, "cpu2:1632000 cpu5:1632000"},
+        {42000, 1401600, "cpu2:1401600 cpu5:1401600"},
 };
 
-// The game profile: tuned at the SD8s Gen 4 gaming V/F knee (Gold: 2208 MHz, Prime: 2515 MHz)
-// to prevent excessive heat and thermal throttling under sustained touch (e.g. MOBA/FPS gaming).
+// The game profile (Performance mode): tuned at the SD8s Gen 4 gaming V/F knee (Gold: 2208 MHz, Prime: 2515 MHz).
+// Above 41 C, Prime X4 boost is dropped to protect against chassis thermal saturation (>5.5W).
 // From 44 C up, boost is disabled and mi_thermald's own limits hold.
 static constexpr Tier kGameTiers[] = {
         {39000, 2208000, "cpu2:2208000 cpu5:2208000 cpu7:2515200"},
         {41000, 1920000, "cpu2:1920000 cpu5:1920000 cpu7:2400000"},
-        {43000, 1824000, "cpu2:1824000 cpu5:1824000 cpu7:2169600"},
-        {44000, 1632000, "cpu2:1632000 cpu5:1632000 cpu7:1920000"},
+        {43000, 1824000, "cpu2:1824000 cpu5:1824000"},
+        {44000, 1632000, "cpu2:1632000 cpu5:1632000"},
 };
 
 // The boost is renewed every second while it is wanted, so it ends by itself within a few
@@ -90,8 +87,8 @@ static constexpr auto kRenewInterval = 1s;
 // release after 54 ms or ~970 ms with a 1 s timeout), so it waits in short steps.
 static constexpr auto kPropertyPoll = 250ms;
 // A touch keeps the boost for this long after its last event, which covers a fling.
-// Sweet spot: 1100ms maintains smoothness through full inertial fling without idle battery waste.
-static constexpr auto kTouchHold = 1100ms;
+// 500ms covers full inertial fling at 120Hz without wasting power after finger release.
+static constexpr auto kTouchHold = 500ms;
 // While a finger moves, events are read in batches at this interval instead of one by one.
 static constexpr auto kTouchBatch = 50ms;
 
