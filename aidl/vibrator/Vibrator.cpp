@@ -91,7 +91,7 @@ static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive)
             {kWaveTick, 1.0f, 18}, {kWaveTick, 0.75f, 18}, {kWaveTick, 0.5f, 18},
             {kWaveTick, 0.3f, 18}};
     static const std::vector<WaveStep> kLightTick = {{kWaveTick, 1.0f, 18}};
-    static const std::vector<WaveStep> kLowTick = {{kWaveTick, 0.7f, 12}};
+    static const std::vector<WaveStep> kLowTick = {{kWaveTick, 0.85f, 12}};
 
     switch (primitive) {
         case CompositePrimitive::CLICK:
