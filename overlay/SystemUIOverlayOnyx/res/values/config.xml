@@ -11,6 +11,9 @@
      vibrator is capable of subtle vibrations -->
     <bool name="config_vibrateOnIconAnimation">true</bool>
 
-    <!-- Preferred max refresh rate at keyguard, if supported by the display. -->
-    <integer name="config_keyguardMaxRefreshRate">60</integer>
+    <!-- Preferred refresh rate at keyguard, if supported by the display. Holding the UDFPS rate
+         (120 Hz) from the lockscreen until it is gone avoids the 60 -> 120 Hz switch at
+         fingerprint unlock, which flickers because the panel's gamma differs between those
+         rates. -->
+    <integer name="config_keyguardRefreshRate">120</integer>
 </resources>
