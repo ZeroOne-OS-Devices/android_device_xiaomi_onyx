@@ -47,6 +47,10 @@ static constexpr char kLaunchProp[] = "vendor.powerhal.onyx.interaction";
 static constexpr char kBoostNode[] = "/sys/devices/virtual/thermal/thermal_message/boost";
 static constexpr char kBoardTempNode[] =
         "/sys/devices/virtual/thermal/thermal_message/board_sensor_temp";
+// The back of the phone, where it is held. While scrolling a feed it reads ~4 C above the board
+// sensor (38-39 C against 34-35 C).
+static constexpr char kThermalDir[] = "/sys/devices/virtual/thermal";
+static constexpr char kSkinZoneType[] = "quiet_therm";
 // The thermal scenario ZeroEngine picks: 0 normal (everyday apps, and games on Balanced or Battery
 // saver), 18..20 game (games on Performance). Camera, video and navigation keep their own limits.
 static constexpr char kScenarioNode[] = "/sys/devices/virtual/thermal/thermal_message/sconfig";
@@ -59,21 +63,22 @@ struct Tier {
 
 static constexpr char kGoldMaxNode[] = "/sys/devices/system/cpu/cpufreq/policy2/scaling_max_freq";
 
-// Normal profile (everyday apps, and games on Balanced or Battery). mi_thermald's normal profile
-// already holds the gold clusters at ~2.3 GHz on a cool phone, and a boost only starts where it
-// lifts that limit, so targets below it leave touches unboosted. From 45 C up there is none and
-// its own limits hold.
+// Normal profile (everyday apps, and games on Balanced or Battery), by the back of the phone.
+// mi_thermald's normal profile holds the gold clusters at ~2.2-2.3 GHz, and a boost only starts
+// where it lifts that limit. Measured with no boost, scrolling TikTok for 2 min janked 4% of
+// frames (P90 9 ms) and the gold clusters spent ~85% of the time below that limit, while the back
+// still reached 39 C. So the lift is kept for launches and the start of a touch, and from 38 C
+// on the back there is none.
 static constexpr Tier kNormalTiers[] = {
-        {37000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
-        {39000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
-        {41000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
-        {43000, 2323200, "cpu2:2323200 cpu5:2323200 cpu7:2515200"},
-        {45000, 2073600, "cpu2:2073600 cpu5:2073600 cpu7:2284800"},
+        {38000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
 };
+// A touch that goes on longer than this (scrolling a feed) is no longer boosted in the normal
+// profile. AOSP describes touch boost as a short frequency floor after a touch (jank_capacity).
+static constexpr auto kTouchBurst = 1500ms;
 
 // The game profile (Performance mode) allows everything up to ~35 C, then 2208/2323/2400 MHz up
-// to 41 C and 1920..2073 MHz at 43 C. While a game is touched, lift it one entry above the normal
-// tiers.
+// to 41 C and 1920..2073 MHz at 43 C. While a game is touched, lift it by the board temperature
+// for as long as it is touched.
 static constexpr Tier kGameTiers[] = {
         {39000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
         {41000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
@@ -99,10 +104,14 @@ class Booster {
     void setTouch(bool active) { set(&mTouch, active); }
     void setLaunch(bool active) { set(&mLaunch, active); }
 
-    // Renews the boost and picks the tier again, at most once per kRenewInterval.
+    // Renews the boost and picks the tier again, at most once per kRenewInterval, and right away
+    // when a touch has gone on past kTouchBurst.
     void renew() {
         std::lock_guard<std::mutex> lock(mLock);
-        if ((mTouch || mLaunch) && Clock::now() - mLastWrite >= kRenewInterval) applyLocked();
+        if ((mTouch || mLaunch) && (Clock::now() - mLastWrite >= kRenewInterval ||
+                                    (!mSustained && sustainedLocked()))) {
+            applyLocked();
+        }
     }
 
   private:
@@ -110,11 +119,17 @@ class Booster {
         std::lock_guard<std::mutex> lock(mLock);
         if (*flag == active) return;
         *flag = active;
+        if (flag == &mTouch && active) mTouchStart = Clock::now();
         applyLocked();
     }
 
+    bool sustainedLocked() const {
+        return mTouch && !mLaunch && Clock::now() - mTouchStart >= kTouchBurst;
+    }
+
     void applyLocked() {
-        const Tier* tier = (mTouch || mLaunch) ? tierForBoardTemp() : nullptr;
+        mSustained = sustainedLocked();
+        const Tier* tier = (mTouch || mLaunch) ? pickTier(mSustained) : nullptr;
         // A boost sets the clusters to its targets, so it would lower limits that are higher
         // (the game profile below ~36 C). Only start one where it lifts the gold cluster; while
         // a boost runs, the limit read is its own.
@@ -140,23 +155,49 @@ class Booster {
         return kHz;
     }
 
-    static const Tier* tierForBoardTemp() {
+    static const std::string& skinTempNode() {
+        static const std::string node = [] {
+            std::string result;
+            DIR* dir = opendir(kThermalDir);
+            if (!dir) return result;
+            while (struct dirent* entry = readdir(dir)) {
+                if (strncmp(entry->d_name, "thermal_zone", 12) != 0) continue;
+                std::string zone = std::string(kThermalDir) + "/" + entry->d_name;
+                std::string type;
+                if (ReadFileToString(zone + "/type", &type) &&
+                    android::base::Trim(type) == kSkinZoneType) {
+                    result = zone + "/temp";
+                    break;
+                }
+            }
+            closedir(dir);
+            if (result.empty()) LOG(ERROR) << "Cannot find the " << kSkinZoneType << " zone";
+            return result;
+        }();
+        return node;
+    }
+
+    static const Tier* pickTier(bool sustainedTouch) {
         std::string value;
         if (!ReadFileToString(kScenarioNode, &value)) return nullptr;
         std::string scenario = android::base::Trim(value);
         std::span<const Tier> tiers;
+        std::string tempNode;
         if (scenario == "0") {
+            if (sustainedTouch) return nullptr;
             tiers = kNormalTiers;
+            tempNode = skinTempNode();
         } else if (scenario == "18" || scenario == "19" || scenario == "20") {
             tiers = kGameTiers;
+            tempNode = kBoardTempNode;
         } else {
             return nullptr;
         }
 
         int milliC;
-        if (!ReadFileToString(kBoardTempNode, &value) ||
+        if (tempNode.empty() || !ReadFileToString(tempNode, &value) ||
             !android::base::ParseInt(android::base::Trim(value), &milliC)) {
-            LOG(ERROR) << "Cannot read the board temperature";
+            LOG(ERROR) << "Cannot read the temperature from " << tempNode;
             return nullptr;
         }
         for (const auto& tier : tiers) {
@@ -175,6 +216,8 @@ class Booster {
     bool mTouch = false;
     bool mLaunch = false;
     bool mBoosting = false;
+    bool mSustained = false;
+    Clock::time_point mTouchStart;
     Clock::time_point mLastWrite;
 };
 
