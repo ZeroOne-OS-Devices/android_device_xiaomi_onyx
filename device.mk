@@ -100,6 +100,17 @@ PRODUCT_COPY_FILES += \
     $(AUDIO_HAL_DIR)/configs/sun/vendor_audio_interfaces.xml:$(TARGET_COPY_OUT_VENDOR)/etc/vendor_audio_interfaces.xml \
     $(AUDIO_HAL_DIR)/configs/sun/microphone_characteristics.xml:$(TARGET_COPY_OUT_VENDOR)/etc/microphone_characteristics.xml \
 
+# The source PAL reads its usecase KV file and the per-SKU resourcemanager and mixer paths only from
+# /vendor/etc. The stock PAL looked in /odm/etc as well, and Xiaomi's tuned copies are there (the vendor
+# partition only has the generic Qualcomm ones), so install those under /vendor/etc too. Without them
+# PAL throws while it initialises and the audio HAL never comes up.
+XIAOMI_ODM_ETC := vendor/xiaomi/onyx/proprietary/odm/etc
+
+PRODUCT_COPY_FILES += \
+    $(XIAOMI_ODM_ETC)/usecaseKvManager.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usecaseKvManager.xml \
+    $(XIAOMI_ODM_ETC)/audio/sku_tuna/mixer_paths_tuna_mtp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/sku_tuna/mixer_paths_tuna_mtp.xml \
+    $(XIAOMI_ODM_ETC)/audio/sku_tuna/resourcemanager_tuna_mtp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/sku_tuna/resourcemanager_tuna_mtp.xml
+
 PRODUCT_COPY_FILES += \
     frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
     frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml \
