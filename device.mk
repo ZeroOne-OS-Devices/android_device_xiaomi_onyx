@@ -57,6 +57,7 @@ PRODUCT_PACKAGES += \
     libagm_pcm_plugin \
     libagmipcservice \
     libaudiochargerlistener \
+    libaudiocorehal.qti \
     libaudioeffecthal.qti \
     libaudioplatformconverter.qti \
     libbatterylistener \

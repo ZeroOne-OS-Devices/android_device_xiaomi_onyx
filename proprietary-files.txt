@@ -60,9 +60,10 @@ vendor/lib/rfsa/adsp/nearby.napp_header
 vendor/lib/rfsa/adsp/nearby.so
 
 # Audio
-# AGM, PAL, graphservices, the effect HAL, the platform converter and the QTI
-# effects are built from hardware/qcom-caf/sm8750/audio. The core audio HAL
-# stays a blob (Xiaomi smart amp and stream hooks).
+# The QTI audio stack (AGM, PAL, graphservices, the QTI core and effect HALs,
+# the platform converter and the QTI effects) is built from
+# hardware/qcom-caf/sm8750/audio. The AOSP default core HAL (r_submix, usb)
+# stays a blob, on the same AIDL version as libaudioserviceexampleimpl.
 odm/etc/audio/mis_head.bin
 odm/etc/audio/mis_head_spatial.bin
 odm/etc/audio/mis_spk.bin
@@ -87,7 +88,6 @@ vendor/etc/models/acd/speech.eai
 vendor/etc/vintf/manifest/qasr_vintf.xml
 vendor/lib64/hw/audio.primary.default.so
 vendor/lib64/hw/libaudiocorehal.default.so;DISABLE_DEPS;REQUIRED=manifest_audiocorehal_default.xml
-vendor/lib64/hw/libaudiocorehal.qti.so;DISABLE_DEPS
 vendor/lib64/libVoiceSdk.so
 vendor/lib64/lib_bt_lhdc.so
 vendor/lib64/lib_bt_mihc.so
