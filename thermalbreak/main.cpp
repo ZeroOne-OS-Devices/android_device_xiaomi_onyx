@@ -59,14 +59,16 @@ struct Tier {
 
 static constexpr char kGoldMaxNode[] = "/sys/devices/system/cpu/cpufreq/policy2/scaling_max_freq";
 
-// Normal profile (everyday apps, and games on Balanced or Battery):
-// Only boost Gold clusters (A720) up to sweet spot efficiency. Prime X4 (cpu7) is NEVER boosted
-// here to prevent continuous touch heating in games (e.g. MOBA virtual joysticks) and everyday scrolling.
-// Above 42 C, normal boost is completely disabled to allow natural thermal dissipation.
+// Normal profile (everyday apps, and games on Balanced or Battery). mi_thermald's normal profile
+// already holds the gold clusters at ~2.3 GHz on a cool phone, and a boost only starts where it
+// lifts that limit, so targets below it leave touches unboosted. From 45 C up there is none and
+// its own limits hold.
 static constexpr Tier kNormalTiers[] = {
-        {38000, 1824000, "cpu2:1824000 cpu5:1824000"},
-        {40000, 1632000, "cpu2:1632000 cpu5:1632000"},
-        {42000, 1401600, "cpu2:1401600 cpu5:1401600"},
+        {37000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
+        {39000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
+        {41000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
+        {43000, 2323200, "cpu2:2323200 cpu5:2323200 cpu7:2515200"},
+        {45000, 2073600, "cpu2:2073600 cpu5:2073600 cpu7:2284800"},
 };
 
 // The game profile (Performance mode): tuned at the SD8s Gen 4 gaming V/F knee (Gold: 2208 MHz, Prime: 2515 MHz).
