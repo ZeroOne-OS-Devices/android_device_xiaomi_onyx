@@ -728,9 +728,4 @@
     <!-- Default value for fp screen off unlock toggle, it only works for the devices that support
          fp screen off unlock-->
     <bool name="config_screen_off_udfps_default_on">true</bool>
-
-    <!-- Whether to enable blur expansion (surface blurs). The volume dialog's blur moves an HDR
-         video under it from device to client composition, and its colors shift every time the
-         dialog shows. -->
-    <bool name="config_enableBlurExpansion">false</bool>
 </resources>
