@@ -111,6 +111,12 @@ PRODUCT_COPY_FILES += \
     $(XIAOMI_ODM_ETC)/audio/sku_tuna/mixer_paths_tuna_mtp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/sku_tuna/mixer_paths_tuna_mtp.xml \
     $(XIAOMI_ODM_ETC)/audio/sku_tuna/resourcemanager_tuna_mtp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/sku_tuna/resourcemanager_tuna_mtp.xml
 
+# The source AGM loads the ACDB from /vendor/etc/acdbdata/<sound card>, the stock one from
+# /odm/etc/acdbdata/Fluence (sia91xx/ for SIA amps; Awinic units use the base one). Without an ACDB
+# AGM fails to init, audiohalservice aborts in a loop and system_server never gets past PMS ready.
+PRODUCT_COPY_FILES += \
+    $(XIAOMI_ODM_ETC)/acdbdata/Fluence/Fluence_acdb_cal.acdb:$(TARGET_COPY_OUT_VENDOR)/etc/acdbdata/tuna_mtp/Fluence_acdb_cal.acdb
+
 PRODUCT_COPY_FILES += \
     frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
     frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml \
