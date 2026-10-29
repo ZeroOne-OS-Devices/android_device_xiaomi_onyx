@@ -72,6 +72,7 @@
 /dev/qcom_haptic u:object_r:qcom_haptic_device:s0
 
 # Dolby
+/odm/bin/hw/dvs-aidl-service u:object_r:dvs_aidl_default_exec:s0
 /vendor/bin/hw/vendor\.dolby\.dms\.service u:object_r:hal_aidl_dms_default_exec:s0
 
 # Fingerprint
