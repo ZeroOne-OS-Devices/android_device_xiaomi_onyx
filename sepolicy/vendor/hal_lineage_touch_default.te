@@ -1,0 +1,4 @@
+# A client of touchfeature, spelled out because hal_client_domain() needs the type, which
+# device/lineage/sepolicy declares after this file.
+binder_call(hal_lineage_touch_default, hal_touchfeature_xiaomi_server)
+allow hal_lineage_touch_default hal_touchfeature_xiaomi_service:service_manager find;

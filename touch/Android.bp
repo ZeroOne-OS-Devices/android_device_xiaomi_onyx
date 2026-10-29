@@ -1,0 +1,23 @@
+//
+// SPDX-FileCopyrightText: The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+cc_binary {
+    name: "vendor.lineage.touch-service.onyx",
+    init_rc: ["vendor.lineage.touch-service.onyx.rc"],
+    vintf_fragments: ["vendor.lineage.touch-service.onyx.xml"],
+    relative_install_path: "hw",
+    vendor: true,
+    srcs: ["service.cpp"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "vendor.lineage.touch-V1-ndk",
+        "vendor.xiaomi.hw.touchfeature-V1-ndk",
+    ],
+}

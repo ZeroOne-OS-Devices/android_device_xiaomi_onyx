@@ -483,6 +483,9 @@ PRODUCT_COPY_FILES += \
 # so drop the incompatible one from hardware/xiaomi.
 $(call soong_config_set_bool,xiaomi,disable_touchfeature_aidl,true)
 
+PRODUCT_PACKAGES += \
+    vendor.lineage.touch-service.onyx
+
 # Update engine
 PRODUCT_PACKAGES += \
     update_engine \
