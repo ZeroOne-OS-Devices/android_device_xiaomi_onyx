@@ -2498,6 +2498,15 @@ vendor/lib64/soundfx/libswspatializeraidl.so;DISABLE_DEPS
 vendor/lib64/vendor.dolby.dms-V1-ndk.so
 vendor/lib64/vendor.dolby.hardware.dms@2.0.so
 
+# Dolby Vision
+odm/vendor/etc/dolby_vision.cfg
+vendor/lib64/libdolbydecoderprocessor.so
+vendor/lib64/libdolbyeglcore.so
+vendor/lib64/libdolbyencoderprocessor.so
+vendor/lib64/libdolbyottcameracontrol.so
+vendor/lib64/libqcodec2_dolbydecoderfilter.so
+vendor/lib64/libqcodec2_dolbyencoderfilter.so
+
 # Fingerprint
 odm/lib64/anc.hal.so
 odm/lib64/hw/fingerprint.goodix_fod.so:odm/lib64/hw/fingerprint.goodix_fod.default.so;FIX_SONAME
