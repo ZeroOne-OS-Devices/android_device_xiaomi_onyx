@@ -1,6 +1,6 @@
-From df3c82b4105f16d5c5d53056c351a26faaad3dec Mon Sep 17 00:00:00 2001
+From 896d02cef705ad0f237dee02aad5208ddb46b20f Mon Sep 17 00:00:00 2001
 From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
-Date: Fri, 30 Oct 2026 16:34:12 +0700
+Date: Sat, 31 Oct 2026 05:43:03 +0700
 Subject: [PATCH] display: Implement DualSensorPolicy for rear ALS fusion
 
 Under-display ambient light sensors (Behind-OLED) suffer from screen
@@ -18,14 +18,14 @@ Introduce DualSensorPolicy into AutomaticBrightnessController:
   seamlessly switches to the assist sensor to suppress false darkening.
 - Reverts cleanly back to the main sensor once screen content normalizes
   or true ambient darkness is detected.
-- Gated behind config_supportDualSensorPolicy so devices without rear ALS
-  or without the overlay remain 100% untouched.
+- Self-enabling when assist sensor (sip1328) is present in HAL, with
+  configurable prop toggle persist.sys.display.dual_sensor_policy.
 ---
- .../AutomaticBrightnessController.java        | 238 ++++++++++++++++++
- 1 file changed, 238 insertions(+)
+ .../AutomaticBrightnessController.java        | 242 ++++++++++++++++++
+ 1 file changed, 242 insertions(+)
 
 diff --git a/services/core/java/com/android/server/display/AutomaticBrightnessController.java b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
-index f56ab27..90eeedb 100644
+index f56ab27..f8927bf 100644
 --- a/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 +++ b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 @@ -35,6 +35,7 @@ import android.hardware.Sensor;
@@ -45,27 +45,30 @@ index f56ab27..90eeedb 100644
      private int mState = AUTO_BRIGHTNESS_DISABLED;
  
      private Clock mClock;
-@@ -383,6 +386,27 @@ public class AutomaticBrightnessController {
+@@ -383,6 +386,30 @@ public class AutomaticBrightnessController {
              mLightSensor = lightSensor;
          }
  
 +        boolean supportDualSensor = false;
 +        DualSensorPolicy dualSensorPolicy = null;
 +        try {
++            boolean propEnabled = android.os.SystemProperties.getBoolean(
++                    "persist.sys.display.dual_sensor_policy", true);
 +            int resId = context.getResources().getIdentifier(
 +                    "config_supportDualSensorPolicy", "bool", "android");
-+            if (resId != 0 && context.getResources().getBoolean(resId)) {
-+                supportDualSensor = true;
++            boolean overlayEnabled = (resId == 0) || context.getResources().getBoolean(resId);
++
++            if (propEnabled && overlayEnabled) {
++                dualSensorPolicy = new DualSensorPolicy(context, sensorManager, mHandler, mClock,
++                        mNormalLightSensorRate, mAmbientLightHorizonLong, mAmbientLightHorizonShort);
++                if (dualSensorPolicy.hasAssistSensor()) {
++                    supportDualSensor = true;
++                } else {
++                    dualSensorPolicy = null;
++                }
 +            }
-+        } catch (Exception ignored) {
-+        }
-+        if (supportDualSensor) {
-+            dualSensorPolicy = new DualSensorPolicy(context, sensorManager, mHandler, mClock,
-+                    mNormalLightSensorRate, mAmbientLightHorizonLong, mAmbientLightHorizonShort);
-+            if (!dualSensorPolicy.hasAssistSensor()) {
-+                supportDualSensor = false;
-+                dualSensorPolicy = null;
-+            }
++        } catch (Exception e) {
++            Slog.w(TAG, "Failed to initialize DualSensorPolicy", e);
 +        }
 +        mSupportDualSensorPolicy = supportDualSensor;
 +        mDualSensorPolicy = dualSensorPolicy;
@@ -73,7 +76,7 @@ index f56ab27..90eeedb 100644
          mActivityTaskManager = ActivityTaskManager.getService();
          mPackageManager = mContext.getPackageManager();
          mTaskStackListener = new TaskStackListenerImpl();
-@@ -688,6 +712,9 @@ public class AutomaticBrightnessController {
+@@ -688,6 +715,9 @@ public class AutomaticBrightnessController {
          ipw.println("mRecentLightSamples=" + mRecentLightSamples);
          ipw.println("mAmbientLightRingBuffer=" + mAmbientLightRingBuffer);
          ipw.println("mScreenAutoBrightness=" + mScreenAutoBrightness);
@@ -83,7 +86,7 @@ index f56ab27..90eeedb 100644
          ipw.println("mDisplayPolicy=" + DisplayPowerRequest.policyToString(mDisplayPolicy));
          ipw.println("mShortTermModel=");
  
-@@ -752,6 +779,9 @@ public class AutomaticBrightnessController {
+@@ -752,6 +782,9 @@ public class AutomaticBrightnessController {
                  registerForegroundAppUpdater();
                  mSensorManager.registerListener(mLightSensorListener, mLightSensor,
                          mCurrentLightSensorRate * 1000, mHandler);
@@ -93,7 +96,7 @@ index f56ab27..90eeedb 100644
                  return true;
              }
          } else if (mLightSensorEnabled) {
-@@ -769,6 +799,9 @@ public class AutomaticBrightnessController {
+@@ -769,6 +802,9 @@ public class AutomaticBrightnessController {
              mHandler.removeMessages(MSG_UPDATE_AMBIENT_LUX);
              unregisterForegroundAppUpdater();
              mSensorManager.unregisterListener(mLightSensorListener);
@@ -103,7 +106,7 @@ index f56ab27..90eeedb 100644
          }
          return false;
      }
-@@ -975,6 +1008,12 @@ public class AutomaticBrightnessController {
+@@ -975,6 +1011,12 @@ public class AutomaticBrightnessController {
          mSlowAmbientLux = calculateAmbientLux(time, mAmbientLightHorizonLong);
          mFastAmbientLux = calculateAmbientLux(time, mAmbientLightHorizonShort);
  
@@ -116,7 +119,7 @@ index f56ab27..90eeedb 100644
          if ((mSlowAmbientLux >= mAmbientBrighteningThreshold
                  && mFastAmbientLux >= mAmbientBrighteningThreshold
                  && nextBrightenTransition <= time)
-@@ -1712,6 +1751,205 @@ public class AutomaticBrightnessController {
+@@ -1712,6 +1754,206 @@ public class AutomaticBrightnessController {
          }
      }
  
@@ -151,7 +154,8 @@ index f56ab27..90eeedb 100644
 +            Sensor assist = sensorManager.getDefaultSensor(ASSIST_LIGHT_SENSOR_TYPE);
 +            if (assist == null) {
 +                for (Sensor s : sensorManager.getSensorList(Sensor.TYPE_ALL)) {
-+                    if (ASSIST_LIGHT_SENSOR_STR.equals(s.getStringType())) {
++                    if (s.getType() == ASSIST_LIGHT_SENSOR_TYPE
++                            || ASSIST_LIGHT_SENSOR_STR.equals(s.getStringType())) {
 +                        assist = s;
 +                        break;
 +                    }

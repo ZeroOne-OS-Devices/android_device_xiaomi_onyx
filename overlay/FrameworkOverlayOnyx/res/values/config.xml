@@ -93,10 +93,6 @@
     <integer name="config_autoBrightnessBrighteningLightDebounce">1500</integer>
     <integer name="config_autoBrightnessDarkeningLightDebounce">2000</integer>
 
-    <!-- Enable Dual-ALS fusion policy (front under-display tsl2522 + rear sip1328 ambient light sensor).
-         Prevents auto-brightness hunting and false 0-lux drops on bright white content. -->
-    <bool name="config_supportDualSensorPolicy">true</bool>
-
     <!-- The maximum range of gamma adjustment possible using the screen
          auto-brightness adjustment setting. -->
     <fraction name="config_autoBrightnessAdjustmentMaxGamma">100.0%</fraction>
