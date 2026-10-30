@@ -1,0 +1,327 @@
+From df3c82b4105f16d5c5d53056c351a26faaad3dec Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Fri, 30 Oct 2026 16:34:12 +0700
+Subject: [PATCH] display: Implement DualSensorPolicy for rear ALS fusion
+
+Under-display ambient light sensors (Behind-OLED) suffer from screen
+bleed subtraction overcompensation via CWB (Concurrent Write-Back)
+on bright white content (e.g. TikTok, web pages), dropping calculated
+lux to 0.000000 and triggering constant 2.2s auto-brightness hunting.
+
+Introduce DualSensorPolicy into AutomaticBrightnessController:
+- Discovers and listens to the rear assist light sensor (type 33171055
+  xiaomi.sensor.back_lux) which is immune to front OLED screen bleed.
+- Dynamically suppresses rear ALS readings when the camera flashlight/torch
+  is active or within 1s cooldown.
+- Arbitrates ambient lux: when the main sensor signals darkening while the
+  rear assist sensor continues to detect ambient room light, the policy
+  seamlessly switches to the assist sensor to suppress false darkening.
+- Reverts cleanly back to the main sensor once screen content normalizes
+  or true ambient darkness is detected.
+- Gated behind config_supportDualSensorPolicy so devices without rear ALS
+  or without the overlay remain 100% untouched.
+---
+ .../AutomaticBrightnessController.java        | 238 ++++++++++++++++++
+ 1 file changed, 238 insertions(+)
+
+diff --git a/services/core/java/com/android/server/display/AutomaticBrightnessController.java b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
+index f56ab27..90eeedb 100644
+--- a/services/core/java/com/android/server/display/AutomaticBrightnessController.java
++++ b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
+@@ -35,6 +35,7 @@ import android.hardware.Sensor;
+ import android.hardware.SensorEvent;
+ import android.hardware.SensorEventListener;
+ import android.hardware.SensorManager;
++import android.hardware.camera2.CameraManager;
+ import android.hardware.display.BrightnessConfiguration;
+ import android.hardware.display.DisplayManagerInternal.DisplayPowerRequest;
+ import android.os.Handler;
+@@ -293,6 +294,8 @@ public class AutomaticBrightnessController {
+     private IActivityTaskManager mActivityTaskManager;
+     private PackageManager mPackageManager;
+     private Context mContext;
++    private final DualSensorPolicy mDualSensorPolicy;
++    private final boolean mSupportDualSensorPolicy;
+     private int mState = AUTO_BRIGHTNESS_DISABLED;
+ 
+     private Clock mClock;
+@@ -383,6 +386,27 @@ public class AutomaticBrightnessController {
+             mLightSensor = lightSensor;
+         }
+ 
++        boolean supportDualSensor = false;
++        DualSensorPolicy dualSensorPolicy = null;
++        try {
++            int resId = context.getResources().getIdentifier(
++                    "config_supportDualSensorPolicy", "bool", "android");
++            if (resId != 0 && context.getResources().getBoolean(resId)) {
++                supportDualSensor = true;
++            }
++        } catch (Exception ignored) {
++        }
++        if (supportDualSensor) {
++            dualSensorPolicy = new DualSensorPolicy(context, sensorManager, mHandler, mClock,
++                    mNormalLightSensorRate, mAmbientLightHorizonLong, mAmbientLightHorizonShort);
++            if (!dualSensorPolicy.hasAssistSensor()) {
++                supportDualSensor = false;
++                dualSensorPolicy = null;
++            }
++        }
++        mSupportDualSensorPolicy = supportDualSensor;
++        mDualSensorPolicy = dualSensorPolicy;
++
+         mActivityTaskManager = ActivityTaskManager.getService();
+         mPackageManager = mContext.getPackageManager();
+         mTaskStackListener = new TaskStackListenerImpl();
+@@ -688,6 +712,9 @@ public class AutomaticBrightnessController {
+         ipw.println("mRecentLightSamples=" + mRecentLightSamples);
+         ipw.println("mAmbientLightRingBuffer=" + mAmbientLightRingBuffer);
+         ipw.println("mScreenAutoBrightness=" + mScreenAutoBrightness);
++        if (mSupportDualSensorPolicy && mDualSensorPolicy != null) {
++            mDualSensorPolicy.dump(ipw);
++        }
+         ipw.println("mDisplayPolicy=" + DisplayPowerRequest.policyToString(mDisplayPolicy));
+         ipw.println("mShortTermModel=");
+ 
+@@ -752,6 +779,9 @@ public class AutomaticBrightnessController {
+                 registerForegroundAppUpdater();
+                 mSensorManager.registerListener(mLightSensorListener, mLightSensor,
+                         mCurrentLightSensorRate * 1000, mHandler);
++                if (mSupportDualSensorPolicy && mDualSensorPolicy != null) {
++                    mDualSensorPolicy.setEnabled(true);
++                }
+                 return true;
+             }
+         } else if (mLightSensorEnabled) {
+@@ -769,6 +799,9 @@ public class AutomaticBrightnessController {
+             mHandler.removeMessages(MSG_UPDATE_AMBIENT_LUX);
+             unregisterForegroundAppUpdater();
+             mSensorManager.unregisterListener(mLightSensorListener);
++            if (mSupportDualSensorPolicy && mDualSensorPolicy != null) {
++                mDualSensorPolicy.setEnabled(false);
++            }
+         }
+         return false;
+     }
+@@ -975,6 +1008,12 @@ public class AutomaticBrightnessController {
+         mSlowAmbientLux = calculateAmbientLux(time, mAmbientLightHorizonLong);
+         mFastAmbientLux = calculateAmbientLux(time, mAmbientLightHorizonShort);
+ 
++        if (mSupportDualSensorPolicy && mDualSensorPolicy != null) {
++            mFastAmbientLux = mDualSensorPolicy.arbitrateAmbientLux(
++                    time, mFastAmbientLux, mSlowAmbientLux,
++                    mAmbientDarkeningThreshold, mAmbientBrighteningThreshold);
++        }
++
+         if ((mSlowAmbientLux >= mAmbientBrighteningThreshold
+                 && mFastAmbientLux >= mAmbientBrighteningThreshold
+                 && nextBrightenTransition <= time)
+@@ -1712,6 +1751,205 @@ public class AutomaticBrightnessController {
+         }
+     }
+ 
++    /**
++     * Dual-ALS fusion policy for under-display ambient light sensors.
++     * Prevents auto-brightness hunting and false 0-lux dropouts on bright content
++     * by arbitrating between front Behind-OLED ALS and rear ambient light sensor.
++     */
++    private final class DualSensorPolicy implements SensorEventListener {
++        private static final int ASSIST_LIGHT_SENSOR_TYPE = 33171055; // xiaomi.sensor.back_lux
++        private static final String ASSIST_LIGHT_SENSOR_STR = "xiaomi.sensor.back_lux";
++        private static final long TORCH_OFF_COOLDOWN_MS = 1000L;
++
++        private final Sensor mAssistSensor;
++        private final AmbientLightRingBuffer mAssistRingBuffer;
++        private final Handler mPolicyHandler;
++        private final CameraManager mCameraManager;
++        private final CameraManager.TorchCallback mTorchCallback;
++
++        private boolean mEnabled;
++        private volatile boolean mIsTorchOn;
++        private volatile long mLastTorchOffTime;
++        private float mAssistFastLux = Float.NaN;
++        private float mAssistSlowLux = Float.NaN;
++        private boolean mUseAssistSensor;
++
++        DualSensorPolicy(Context context, SensorManager sensorManager, Handler handler,
++                Clock clock, int sensorRate, int horizonLong, int horizonShort) {
++            mPolicyHandler = handler;
++            mAssistRingBuffer = new AmbientLightRingBuffer(sensorRate, horizonLong, clock);
++
++            Sensor assist = sensorManager.getDefaultSensor(ASSIST_LIGHT_SENSOR_TYPE);
++            if (assist == null) {
++                for (Sensor s : sensorManager.getSensorList(Sensor.TYPE_ALL)) {
++                    if (ASSIST_LIGHT_SENSOR_STR.equals(s.getStringType())) {
++                        assist = s;
++                        break;
++                    }
++                }
++            }
++            mAssistSensor = assist;
++
++            CameraManager cm = null;
++            CameraManager.TorchCallback torchCb = null;
++            try {
++                cm = context.getSystemService(CameraManager.class);
++                if (cm != null) {
++                    torchCb = new CameraManager.TorchCallback() {
++                        @Override
++                        public void onTorchModeChanged(@NonNull String cameraId, boolean enabled) {
++                            mIsTorchOn = enabled;
++                            if (!enabled) {
++                                mLastTorchOffTime = SystemClock.elapsedRealtime();
++                            }
++                        }
++                    };
++                    cm.registerTorchCallback(torchCb, handler);
++                }
++            } catch (Exception e) {
++                Slog.w(TAG, "DualSensorPolicy: Failed to register torch callback", e);
++            }
++            mCameraManager = cm;
++            mTorchCallback = torchCb;
++
++            if (mAssistSensor != null) {
++                Slog.i(TAG, "DualSensorPolicy: Initialized with assist sensor: "
++                        + mAssistSensor.getName());
++            } else {
++                Slog.w(TAG, "DualSensorPolicy: Assist sensor not found");
++            }
++        }
++
++        boolean hasAssistSensor() {
++            return mAssistSensor != null;
++        }
++
++        void setEnabled(boolean enable) {
++            if (enable) {
++                if (!mEnabled && mAssistSensor != null) {
++                    mEnabled = true;
++                    mAssistRingBuffer.clear();
++                    mUseAssistSensor = false;
++                    mSensorManager.registerListener(this, mAssistSensor,
++                            mNormalLightSensorRate * 1000, mPolicyHandler);
++                }
++            } else if (mEnabled) {
++                mEnabled = false;
++                mUseAssistSensor = false;
++                mAssistRingBuffer.clear();
++                if (mAssistSensor != null) {
++                    mSensorManager.unregisterListener(this);
++                }
++            }
++        }
++
++        @Override
++        public void onSensorChanged(SensorEvent event) {
++            if (!mEnabled) {
++                return;
++            }
++            if (mIsTorchOn || (SystemClock.elapsedRealtime() - mLastTorchOffTime < TORCH_OFF_COOLDOWN_MS)) {
++                return;
++            }
++            final long time = mClock.getSensorEventScaleTime();
++            final float lux = event.values[0];
++            mAssistRingBuffer.prune(time - mAmbientLightHorizonLong);
++            mAssistRingBuffer.push(time, lux);
++        }
++
++        @Override
++        public void onAccuracyChanged(Sensor sensor, int accuracy) {
++        }
++
++        private float calculateAssistLux(long now, long horizon) {
++            final int N = mAssistRingBuffer.size();
++            if (N == 0) {
++                return Float.NaN;
++            }
++            final long horizonStartTime = now - horizon;
++            int startIndex = 0;
++            for (int i = 0; i < N - 1; i++) {
++                if (mAssistRingBuffer.getTime(i + 1) > horizonStartTime) {
++                    startIndex = i;
++                    break;
++                }
++            }
++            float sumLux = 0f;
++            float totalWeight = 0f;
++            long endTime = now;
++            for (int i = N - 1; i >= startIndex; i--) {
++                long eventTime = mAssistRingBuffer.getTime(i);
++                if (i == startIndex && eventTime < horizonStartTime) {
++                    eventTime = horizonStartTime;
++                }
++                final long duration = endTime - eventTime;
++                final float weight = duration;
++                sumLux += mAssistRingBuffer.getLux(i) * weight;
++                totalWeight += weight;
++                endTime = eventTime;
++            }
++            if (totalWeight <= 0) {
++                return mAssistRingBuffer.getLux(N - 1);
++            }
++            return sumLux / totalWeight;
++        }
++
++        float arbitrateAmbientLux(long time, float mainFastLux, float mainSlowLux,
++                float darkeningThreshold, float brighteningThreshold) {
++            if (!mEnabled || mAssistSensor == null) {
++                return mainFastLux;
++            }
++
++            mAssistFastLux = calculateAssistLux(time, mAmbientLightHorizonShort);
++            mAssistSlowLux = calculateAssistLux(time, mAmbientLightHorizonLong);
++
++            if (Float.isNaN(mAssistFastLux)) {
++                return mainFastLux;
++            }
++
++            // Darkening condition check on main sensor
++            if (mainFastLux <= darkeningThreshold && mainSlowLux <= darkeningThreshold) {
++                if (mAssistFastLux > darkeningThreshold && mAssistFastLux > mainFastLux) {
++                    if (!mUseAssistSensor && mLoggingEnabled) {
++                        Slog.i(TAG, "DualSensorPolicy: Main sensor false drop (" + mainFastLux
++                                + " lux). Switching to assist sensor (" + mAssistFastLux + " lux).");
++                    }
++                    mUseAssistSensor = true;
++                    return mAssistFastLux;
++                } else {
++                    mUseAssistSensor = false;
++                    return mainFastLux;
++                }
++            }
++
++            // Recovery / Switch-back condition
++            if (mUseAssistSensor) {
++                if (mainFastLux >= mAssistFastLux || mAssistFastLux <= darkeningThreshold) {
++                    if (mLoggingEnabled) {
++                        Slog.i(TAG, "DualSensorPolicy: Switching back to main sensor ("
++                                + mainFastLux + " lux).");
++                    }
++                    mUseAssistSensor = false;
++                    return mainFastLux;
++                }
++                return mAssistFastLux;
++            }
++
++            return mainFastLux;
++        }
++
++        void dump(PrintWriter pw) {
++            pw.println("  DualSensorPolicy:");
++            pw.println("    mSupportDualSensorPolicy=" + mSupportDualSensorPolicy);
++            pw.println("    mEnabled=" + mEnabled);
++            pw.println("    mAssistSensor=" + (mAssistSensor != null ? mAssistSensor.getName() : "null"));
++            pw.println("    mUseAssistSensor=" + mUseAssistSensor);
++            pw.println("    mAssistFastLux=" + mAssistFastLux);
++            pw.println("    mAssistSlowLux=" + mAssistSlowLux);
++            pw.println("    mIsTorchOn=" + mIsTorchOn);
++        }
++    }
++
+     public static class Injector {
+         public Handler getBackgroundThreadHandler() {
+             return BackgroundThread.getHandler();
+-- 
+2.47.3
+

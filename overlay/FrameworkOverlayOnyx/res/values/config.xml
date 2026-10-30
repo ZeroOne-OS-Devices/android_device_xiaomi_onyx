@@ -90,12 +90,12 @@
          when adapting to brighter or darker environments.  This parameter controls how quickly
          brightness changes occur in response to an observed change in light level that exceeds the
          hysteresis threshold. -->
-    <!-- Debounce for ambient light sensor filtering. With ambientLightHorizonLong set
-         to 5000 ms in product displayconfig, a 4000 ms darkening debounce cleanly filters
-         out transient 0-lux dropouts caused by under-display ALS (tsl2522_fb) overcompensating
-         on bright white full-screen content (e.g. TikTok, web pages). -->
-    <integer name="config_autoBrightnessBrighteningLightDebounce">2000</integer>
-    <integer name="config_autoBrightnessDarkeningLightDebounce">4000</integer>
+    <integer name="config_autoBrightnessBrighteningLightDebounce">1500</integer>
+    <integer name="config_autoBrightnessDarkeningLightDebounce">2000</integer>
+
+    <!-- Enable Dual-ALS fusion policy (front under-display tsl2522 + rear sip1328 ambient light sensor).
+         Prevents auto-brightness hunting and false 0-lux drops on bright white content. -->
+    <bool name="config_supportDualSensorPolicy">true</bool>
 
     <!-- The maximum range of gamma adjustment possible using the screen
          auto-brightness adjustment setting. -->
