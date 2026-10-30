@@ -169,7 +169,11 @@ PRODUCT_PACKAGES += \
     android.hardware.graphics.composer3-V3-ndk.vendor \
     vendor.qti.hardware.display.aiqe-V2-ndk.vendor  \
     vendor.qti.hardware.display.config-V12-ndk.vendor  \
-    vendor.qti.hardware.display.composer3-V1-ndk.vendor 
+    vendor.qti.hardware.display.composer3-V1-ndk.vendor
+
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/display/display_id_4630947173316895379.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/displayconfig/display_id_4630947173316895379.xml \
+    $(LOCAL_PATH)/configs/display/display_id_4630947258895476883.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/displayconfig/display_id_4630947258895476883.xml 
 
 # DRM
 PRODUCT_PACKAGES += \
