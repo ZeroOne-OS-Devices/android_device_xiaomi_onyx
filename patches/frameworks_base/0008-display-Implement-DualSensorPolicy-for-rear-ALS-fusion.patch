@@ -1,33 +1,15 @@
-From e7d770232f78ff592d7af01f4c04aefece91bbba Mon Sep 17 00:00:00 2001
+From 1b31c319a99c0ff2836ca73401a6e0c99f62a612 Mon Sep 17 00:00:00 2001
 From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
-Date: Sat, 31 Oct 2026 13:24:34 +0700
-Subject: [PATCH] display: Implement DualSensorPolicy for rear ALS fusion
+Date: Sat, 31 Oct 2026 13:39:28 +0700
+Subject: [PATCH] display: Implement OEM-grade DualSensorPolicy for rear ALS
+ fusion
 
-Under-display ambient light sensors (Behind-OLED) suffer from screen
-bleed subtraction overcompensation via CWB (Concurrent Write-Back)
-on bright white content (e.g. TikTok, web pages), dropping calculated
-lux to 0.000000 and triggering constant 2.2s auto-brightness hunting.
-
-Introduce DualSensorPolicy into AutomaticBrightnessController:
-- Discovers and listens to the rear assist light sensor (type 33171055
-  xiaomi.sensor.back_lux) which is immune to front OLED screen bleed.
-- Dynamically suppresses rear ALS readings when the camera flashlight/torch
-  is active or within 1s cooldown.
-- Target CWB false-drop threshold (mainFastLux <= 2.5 lux and delta >= 3.0 lux):
-  prevents false override when stepping into shade or stopping under a tree
-  where front sensor darkening is legitimate.
-- Synchronizes both fast and slow ambient lux with the assist sensor while
-  engaged to eliminate abrupt brightness drops upon disengagement.
-- Reverts cleanly back to the main sensor once screen content normalizes
-  or true ambient darkness is detected.
-- Self-enabling when assist sensor (sip1328) is present in HAL, with
-  configurable prop toggle persist.sys.display.dual_sensor_policy.
 ---
- .../AutomaticBrightnessController.java        | 275 ++++++++++++++++++
- 1 file changed, 275 insertions(+)
+ .../AutomaticBrightnessController.java        | 311 ++++++++++++++++++
+ 1 file changed, 311 insertions(+)
 
 diff --git a/services/core/java/com/android/server/display/AutomaticBrightnessController.java b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
-index f56ab27..191500a 100644
+index f56ab27..2969fd2 100644
 --- a/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 +++ b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 @@ -35,6 +35,7 @@ import android.hardware.Sensor;
@@ -124,7 +106,7 @@ index f56ab27..191500a 100644
          if ((mSlowAmbientLux >= mAmbientBrighteningThreshold
                  && mFastAmbientLux >= mAmbientBrighteningThreshold
                  && nextBrightenTransition <= time)
-@@ -1712,6 +1757,236 @@ public class AutomaticBrightnessController {
+@@ -1712,6 +1757,272 @@ public class AutomaticBrightnessController {
          }
      }
  
@@ -134,12 +116,16 @@ index f56ab27..191500a 100644
 +     * by arbitrating between front Behind-OLED ALS and rear ambient light sensor.
 +     */
 +    private final class DualSensorPolicy implements SensorEventListener {
++        private static final String POLICY_TAG = "DualSensorPolicy";
 +        private static final int ASSIST_LIGHT_SENSOR_TYPE = 33171055; // xiaomi.sensor.back_lux
 +        private static final String ASSIST_LIGHT_SENSOR_STR = "xiaomi.sensor.back_lux";
 +        private static final long TORCH_OFF_COOLDOWN_MS = 1000L;
 +        private static final float CWB_FALSE_DROP_MAX_LUX = 2.5f;
 +        private static final float ASSIST_MIN_OVERRIDE_LUX = 5.0f;
 +        private static final float ASSIST_MIN_DELTA_LUX = 3.0f;
++        private static final float DIRECT_SUNLIGHT_LUX = 8000.0f;
++        private static final float OCCLUSION_MAIN_MIN_LUX = 20.0f;
++        private static final float OCCLUSION_ASSIST_MAX_LUX = 0.5f;
 +
 +        private final Sensor mAssistSensor;
 +        private final AmbientLightRingBuffer mAssistRingBuffer;
@@ -153,6 +139,7 @@ index f56ab27..191500a 100644
 +        private float mAssistFastLux = Float.NaN;
 +        private float mAssistSlowLux = Float.NaN;
 +        private boolean mUseAssistSensor;
++        private boolean mRearOccluded;
 +
 +        DualSensorPolicy(Context context, SensorManager sensorManager, Handler handler,
 +                Clock clock, int sensorRate, int horizonLong, int horizonShort) {
@@ -188,17 +175,20 @@ index f56ab27..191500a 100644
 +                    cm.registerTorchCallback(torchCb, handler);
 +                }
 +            } catch (Exception e) {
-+                Slog.w(TAG, "DualSensorPolicy: Failed to register torch callback", e);
++                Slog.w(POLICY_TAG, "Failed to register torch callback", e);
 +            }
 +            mCameraManager = cm;
 +            mTorchCallback = torchCb;
 +
 +            if (mAssistSensor != null) {
-+                Slog.i(TAG, "DualSensorPolicy: Initialized with assist sensor: "
-+                        + mAssistSensor.getName());
++                Slog.i(POLICY_TAG, "Initialized with assist sensor: " + mAssistSensor.getName());
 +            } else {
-+                Slog.w(TAG, "DualSensorPolicy: Assist sensor not found");
++                Slog.w(POLICY_TAG, "Assist sensor not found");
 +            }
++        }
++
++        private void log(String msg) {
++            Slog.i(POLICY_TAG, msg);
 +        }
 +
 +        boolean hasAssistSensor() {
@@ -223,12 +213,14 @@ index f56ab27..191500a 100644
 +                    mEnabled = true;
 +                    mAssistRingBuffer.clear();
 +                    mUseAssistSensor = false;
++                    mRearOccluded = false;
 +                    mSensorManager.registerListener(this, mAssistSensor,
 +                            mNormalLightSensorRate * 1000, mPolicyHandler);
 +                }
 +            } else if (mEnabled) {
 +                mEnabled = false;
 +                mUseAssistSensor = false;
++                mRearOccluded = false;
 +                mAssistRingBuffer.clear();
 +                if (mAssistSensor != null) {
 +                    mSensorManager.unregisterListener(this);
@@ -294,6 +286,16 @@ index f56ab27..191500a 100644
 +                return;
 +            }
 +
++            // Direct Sunlight Veto: If front sensor detects blazing sunlight (>= 8000 lux),
++            // give front sensor 100% immediate control to push HBM without interference.
++            if (mainFastLux >= DIRECT_SUNLIGHT_LUX) {
++                if (mUseAssistSensor) {
++                    log("Direct sunlight override (main=" + mainFastLux + " lux). Releasing assist.");
++                }
++                mUseAssistSensor = false;
++                return;
++            }
++
 +            mAssistFastLux = calculateAssistLux(time, mAmbientLightHorizonShort);
 +            mAssistSlowLux = calculateAssistLux(time, mAmbientLightHorizonLong);
 +
@@ -305,12 +307,31 @@ index f56ab27..191500a 100644
 +                mAssistSlowLux = mAssistFastLux;
 +            }
 +
++            // Occlusion Heuristic: Detect if phone back is resting on table/bed or mounted in bike holder
++            if (mainFastLux >= OCCLUSION_MAIN_MIN_LUX && mAssistFastLux <= OCCLUSION_ASSIST_MAX_LUX) {
++                if (!mRearOccluded) {
++                    log("Rear sensor occluded (front=" + mainFastLux + ", rear=" + mAssistFastLux
++                            + "). Bypassing.");
++                }
++                mRearOccluded = true;
++            } else if (mAssistFastLux > OCCLUSION_ASSIST_MAX_LUX * 2.0f) {
++                if (mRearOccluded) {
++                    log("Rear sensor unoccluded (rear=" + mAssistFastLux + ").");
++                }
++                mRearOccluded = false;
++            }
++
++            if (mRearOccluded) {
++                mUseAssistSensor = false;
++                return;
++            }
++
 +            final boolean torchBlinded = mIsTorchOn
 +                    || (SystemClock.elapsedRealtime() - mLastTorchOffTime < TORCH_OFF_COOLDOWN_MS);
 +
 +            if (torchBlinded) {
-+                if (mUseAssistSensor && mLoggingEnabled) {
-+                    Slog.i(TAG, "DualSensorPolicy: Torch active, releasing assist sensor.");
++                if (mUseAssistSensor) {
++                    log("Torch active, releasing assist sensor.");
 +                }
 +                mUseAssistSensor = false;
 +                return;
@@ -324,10 +345,8 @@ index f56ab27..191500a 100644
 +                        && mainFastLux <= darkeningThreshold
 +                        && mAssistFastLux >= ASSIST_MIN_OVERRIDE_LUX
 +                        && (mAssistFastLux - mainFastLux) >= ASSIST_MIN_DELTA_LUX) {
-+                    if (mLoggingEnabled) {
-+                        Slog.i(TAG, "DualSensorPolicy: Main sensor CWB false drop (" + mainFastLux
-+                                + " lux). Switching to assist sensor (" + mAssistFastLux + " lux).");
-+                    }
++                    log("CWB false drop detected (main=" + mainFastLux + " lux, assist="
++                            + mAssistFastLux + " lux). Engaging assist sensor.");
 +                    mUseAssistSensor = true;
 +                }
 +            } else {
@@ -337,10 +356,8 @@ index f56ab27..191500a 100644
 +                if (mainFastLux > CWB_FALSE_DROP_MAX_LUX
 +                        || mAssistFastLux <= CWB_FALSE_DROP_MAX_LUX
 +                        || mainFastLux >= mAssistFastLux) {
-+                    if (mLoggingEnabled) {
-+                        Slog.i(TAG, "DualSensorPolicy: Switching back to main sensor (main="
-+                                + mainFastLux + " lux, assist=" + mAssistFastLux + " lux).");
-+                    }
++                    log("Switching back to main sensor (main=" + mainFastLux + " lux, assist="
++                            + mAssistFastLux + " lux).");
 +                    mUseAssistSensor = false;
 +                }
 +            }
@@ -352,6 +369,7 @@ index f56ab27..191500a 100644
 +            pw.println("    mEnabled=" + mEnabled);
 +            pw.println("    mAssistSensor=" + (mAssistSensor != null ? mAssistSensor.getName() : "null"));
 +            pw.println("    mUseAssistSensor=" + mUseAssistSensor);
++            pw.println("    mRearOccluded=" + mRearOccluded);
 +            pw.println("    mAssistFastLux=" + mAssistFastLux);
 +            pw.println("    mAssistSlowLux=" + mAssistSlowLux);
 +            pw.println("    mIsTorchOn=" + mIsTorchOn);
