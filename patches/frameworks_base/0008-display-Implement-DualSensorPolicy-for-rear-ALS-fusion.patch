@@ -1,6 +1,6 @@
-From 896d02cef705ad0f237dee02aad5208ddb46b20f Mon Sep 17 00:00:00 2001
+From e7d770232f78ff592d7af01f4c04aefece91bbba Mon Sep 17 00:00:00 2001
 From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
-Date: Sat, 31 Oct 2026 05:43:03 +0700
+Date: Sat, 31 Oct 2026 13:24:34 +0700
 Subject: [PATCH] display: Implement DualSensorPolicy for rear ALS fusion
 
 Under-display ambient light sensors (Behind-OLED) suffer from screen
@@ -13,19 +13,21 @@ Introduce DualSensorPolicy into AutomaticBrightnessController:
   xiaomi.sensor.back_lux) which is immune to front OLED screen bleed.
 - Dynamically suppresses rear ALS readings when the camera flashlight/torch
   is active or within 1s cooldown.
-- Arbitrates ambient lux: when the main sensor signals darkening while the
-  rear assist sensor continues to detect ambient room light, the policy
-  seamlessly switches to the assist sensor to suppress false darkening.
+- Target CWB false-drop threshold (mainFastLux <= 2.5 lux and delta >= 3.0 lux):
+  prevents false override when stepping into shade or stopping under a tree
+  where front sensor darkening is legitimate.
+- Synchronizes both fast and slow ambient lux with the assist sensor while
+  engaged to eliminate abrupt brightness drops upon disengagement.
 - Reverts cleanly back to the main sensor once screen content normalizes
   or true ambient darkness is detected.
 - Self-enabling when assist sensor (sip1328) is present in HAL, with
   configurable prop toggle persist.sys.display.dual_sensor_policy.
 ---
- .../AutomaticBrightnessController.java        | 242 ++++++++++++++++++
- 1 file changed, 242 insertions(+)
+ .../AutomaticBrightnessController.java        | 275 ++++++++++++++++++
+ 1 file changed, 275 insertions(+)
 
 diff --git a/services/core/java/com/android/server/display/AutomaticBrightnessController.java b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
-index f56ab27..f8927bf 100644
+index f56ab27..191500a 100644
 --- a/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 +++ b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 @@ -35,6 +35,7 @@ import android.hardware.Sensor;
@@ -106,20 +108,23 @@ index f56ab27..f8927bf 100644
          }
          return false;
      }
-@@ -975,6 +1011,12 @@ public class AutomaticBrightnessController {
+@@ -975,6 +1011,15 @@ public class AutomaticBrightnessController {
          mSlowAmbientLux = calculateAmbientLux(time, mAmbientLightHorizonLong);
          mFastAmbientLux = calculateAmbientLux(time, mAmbientLightHorizonShort);
  
 +        if (mSupportDualSensorPolicy && mDualSensorPolicy != null) {
-+            mFastAmbientLux = mDualSensorPolicy.arbitrateAmbientLux(
-+                    time, mFastAmbientLux, mSlowAmbientLux,
++            mDualSensorPolicy.arbitrate(time, mFastAmbientLux, mSlowAmbientLux,
 +                    mAmbientDarkeningThreshold, mAmbientBrighteningThreshold);
++            if (mDualSensorPolicy.isUsingAssistSensor()) {
++                mFastAmbientLux = mDualSensorPolicy.getAssistFastLux();
++                mSlowAmbientLux = mDualSensorPolicy.getAssistSlowLux();
++            }
 +        }
 +
          if ((mSlowAmbientLux >= mAmbientBrighteningThreshold
                  && mFastAmbientLux >= mAmbientBrighteningThreshold
                  && nextBrightenTransition <= time)
-@@ -1712,6 +1754,206 @@ public class AutomaticBrightnessController {
+@@ -1712,6 +1757,236 @@ public class AutomaticBrightnessController {
          }
      }
  
@@ -132,6 +137,9 @@ index f56ab27..f8927bf 100644
 +        private static final int ASSIST_LIGHT_SENSOR_TYPE = 33171055; // xiaomi.sensor.back_lux
 +        private static final String ASSIST_LIGHT_SENSOR_STR = "xiaomi.sensor.back_lux";
 +        private static final long TORCH_OFF_COOLDOWN_MS = 1000L;
++        private static final float CWB_FALSE_DROP_MAX_LUX = 2.5f;
++        private static final float ASSIST_MIN_OVERRIDE_LUX = 5.0f;
++        private static final float ASSIST_MIN_DELTA_LUX = 3.0f;
 +
 +        private final Sensor mAssistSensor;
 +        private final AmbientLightRingBuffer mAssistRingBuffer;
@@ -195,6 +203,18 @@ index f56ab27..f8927bf 100644
 +
 +        boolean hasAssistSensor() {
 +            return mAssistSensor != null;
++        }
++
++        boolean isUsingAssistSensor() {
++            return mUseAssistSensor;
++        }
++
++        float getAssistFastLux() {
++            return mAssistFastLux;
++        }
++
++        float getAssistSlowLux() {
++            return mAssistSlowLux;
 +        }
 +
 +        void setEnabled(boolean enable) {
@@ -267,48 +287,63 @@ index f56ab27..f8927bf 100644
 +            return sumLux / totalWeight;
 +        }
 +
-+        float arbitrateAmbientLux(long time, float mainFastLux, float mainSlowLux,
++        void arbitrate(long time, float mainFastLux, float mainSlowLux,
 +                float darkeningThreshold, float brighteningThreshold) {
 +            if (!mEnabled || mAssistSensor == null) {
-+                return mainFastLux;
++                mUseAssistSensor = false;
++                return;
 +            }
 +
 +            mAssistFastLux = calculateAssistLux(time, mAmbientLightHorizonShort);
 +            mAssistSlowLux = calculateAssistLux(time, mAmbientLightHorizonLong);
 +
 +            if (Float.isNaN(mAssistFastLux)) {
-+                return mainFastLux;
++                mUseAssistSensor = false;
++                return;
++            }
++            if (Float.isNaN(mAssistSlowLux)) {
++                mAssistSlowLux = mAssistFastLux;
 +            }
 +
-+            // Darkening condition check on main sensor
-+            if (mainFastLux <= darkeningThreshold && mainSlowLux <= darkeningThreshold) {
-+                if (mAssistFastLux > darkeningThreshold && mAssistFastLux > mainFastLux) {
-+                    if (!mUseAssistSensor && mLoggingEnabled) {
-+                        Slog.i(TAG, "DualSensorPolicy: Main sensor false drop (" + mainFastLux
++            final boolean torchBlinded = mIsTorchOn
++                    || (SystemClock.elapsedRealtime() - mLastTorchOffTime < TORCH_OFF_COOLDOWN_MS);
++
++            if (torchBlinded) {
++                if (mUseAssistSensor && mLoggingEnabled) {
++                    Slog.i(TAG, "DualSensorPolicy: Torch active, releasing assist sensor.");
++                }
++                mUseAssistSensor = false;
++                return;
++            }
++
++            // Darkening condition check on main sensor:
++            // Only trigger false-drop suppression when main sensor plunges to near-zero (CWB collapse)
++            // while assist sensor reads genuine ambient light. Prevents false override when stepping into shade.
++            if (!mUseAssistSensor) {
++                if (mainFastLux <= CWB_FALSE_DROP_MAX_LUX
++                        && mainFastLux <= darkeningThreshold
++                        && mAssistFastLux >= ASSIST_MIN_OVERRIDE_LUX
++                        && (mAssistFastLux - mainFastLux) >= ASSIST_MIN_DELTA_LUX) {
++                    if (mLoggingEnabled) {
++                        Slog.i(TAG, "DualSensorPolicy: Main sensor CWB false drop (" + mainFastLux
 +                                + " lux). Switching to assist sensor (" + mAssistFastLux + " lux).");
 +                    }
 +                    mUseAssistSensor = true;
-+                    return mAssistFastLux;
-+                } else {
-+                    mUseAssistSensor = false;
-+                    return mainFastLux;
 +                }
-+            }
-+
-+            // Recovery / Switch-back condition
-+            if (mUseAssistSensor) {
-+                if (mainFastLux >= mAssistFastLux || mAssistFastLux <= darkeningThreshold) {
++            } else {
++                // Recovery / Switch-back condition:
++                // Revert if main sensor recovers from CWB drop, or if assist sensor also detects true darkness,
++                // or if main sensor reads higher than assist.
++                if (mainFastLux > CWB_FALSE_DROP_MAX_LUX
++                        || mAssistFastLux <= CWB_FALSE_DROP_MAX_LUX
++                        || mainFastLux >= mAssistFastLux) {
 +                    if (mLoggingEnabled) {
-+                        Slog.i(TAG, "DualSensorPolicy: Switching back to main sensor ("
-+                                + mainFastLux + " lux).");
++                        Slog.i(TAG, "DualSensorPolicy: Switching back to main sensor (main="
++                                + mainFastLux + " lux, assist=" + mAssistFastLux + " lux).");
 +                    }
 +                    mUseAssistSensor = false;
-+                    return mainFastLux;
 +                }
-+                return mAssistFastLux;
 +            }
-+
-+            return mainFastLux;
 +        }
 +
 +        void dump(PrintWriter pw) {
