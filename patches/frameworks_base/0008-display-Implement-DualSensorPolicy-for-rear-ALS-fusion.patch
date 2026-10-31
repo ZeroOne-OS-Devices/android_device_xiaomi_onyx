@@ -1,15 +1,19 @@
 From 1b31c319a99c0ff2836ca73401a6e0c99f62a612 Mon Sep 17 00:00:00 2001
 From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
 Date: Sat, 31 Oct 2026 13:39:28 +0700
-Subject: [PATCH] display: Implement OEM-grade DualSensorPolicy for rear ALS
- fusion
+Subject: [PATCH] display: Implement OEM-grade DualSensorPolicy for rear ALS fusion
+
+- Fix timestamp skew: align assist sensor event timestamps using TimeUnit.NANOSECONDS.toMillis(event.timestamp) to prevent negative ring buffer weights and negative lux readings.
+- Add non-negative duration guards in calculateAssistLux to prevent negative integral accumulation under timestamp jitter.
+- Multi-scenario occlusion arbitration: implement hand occlusion ratio detection (front < assist * 0.45, assist >= 15 lux) for landscape gaming to prevent false darkening when fingers cover the front under-display sensor.
+- Preserve table/bed occlusion guard (front >= 15 lux, assist <= 1.5 lux) and direct sunlight veto (>= 8000 lux).
 
 ---
- .../AutomaticBrightnessController.java        | 311 ++++++++++++++++++
- 1 file changed, 311 insertions(+)
+ .../AutomaticBrightnessController.java        | 325 ++++++++++++++++++
+ 1 file changed, 325 insertions(+)
 
 diff --git a/services/core/java/com/android/server/display/AutomaticBrightnessController.java b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
-index f56ab27..2969fd2 100644
+index f56ab2790..314369a94 100644
 --- a/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 +++ b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 @@ -35,6 +35,7 @@ import android.hardware.Sensor;
@@ -106,7 +110,7 @@ index f56ab27..2969fd2 100644
          if ((mSlowAmbientLux >= mAmbientBrighteningThreshold
                  && mFastAmbientLux >= mAmbientBrighteningThreshold
                  && nextBrightenTransition <= time)
-@@ -1712,6 +1757,272 @@ public class AutomaticBrightnessController {
+@@ -1712,6 +1757,293 @@ public class AutomaticBrightnessController {
          }
      }
  
@@ -120,12 +124,14 @@ index f56ab27..2969fd2 100644
 +        private static final int ASSIST_LIGHT_SENSOR_TYPE = 33171055; // xiaomi.sensor.back_lux
 +        private static final String ASSIST_LIGHT_SENSOR_STR = "xiaomi.sensor.back_lux";
 +        private static final long TORCH_OFF_COOLDOWN_MS = 1000L;
++        private static final float DIRECT_SUNLIGHT_LUX = 8000.0f;
++        private static final float OCCLUSION_MAIN_MIN_LUX = 15.0f;
++        private static final float OCCLUSION_ASSIST_MAX_LUX = 1.5f;
 +        private static final float CWB_FALSE_DROP_MAX_LUX = 2.5f;
 +        private static final float ASSIST_MIN_OVERRIDE_LUX = 5.0f;
-+        private static final float ASSIST_MIN_DELTA_LUX = 3.0f;
-+        private static final float DIRECT_SUNLIGHT_LUX = 8000.0f;
-+        private static final float OCCLUSION_MAIN_MIN_LUX = 20.0f;
-+        private static final float OCCLUSION_ASSIST_MAX_LUX = 0.5f;
++        private static final float HAND_OCCLUSION_RATIO = 0.45f;
++        private static final float HAND_RECOVERY_RATIO = 0.75f;
++        private static final float TRUE_DARKNESS_LUX = 3.0f;
 +
 +        private final Sensor mAssistSensor;
 +        private final AmbientLightRingBuffer mAssistRingBuffer;
@@ -236,8 +242,11 @@ index f56ab27..2969fd2 100644
 +            if (mIsTorchOn || (SystemClock.elapsedRealtime() - mLastTorchOffTime < TORCH_OFF_COOLDOWN_MS)) {
 +                return;
 +            }
-+            final long time = mClock.getSensorEventScaleTime();
++            final long time = TimeUnit.NANOSECONDS.toMillis(event.timestamp);
 +            final float lux = event.values[0];
++            if (Float.isNaN(lux) || lux < 0f) {
++                return;
++            }
 +            mAssistRingBuffer.prune(time - mAmbientLightHorizonLong);
 +            mAssistRingBuffer.push(time, lux);
 +        }
@@ -259,24 +268,31 @@ index f56ab27..2969fd2 100644
 +                    break;
 +                }
 +            }
++
++            long effectiveNow = now;
++            long latestEventTime = mAssistRingBuffer.getTime(N - 1);
++            if (latestEventTime > effectiveNow) {
++                effectiveNow = latestEventTime;
++            }
++
 +            float sumLux = 0f;
 +            float totalWeight = 0f;
-+            long endTime = now;
++            long endTime = effectiveNow;
 +            for (int i = N - 1; i >= startIndex; i--) {
 +                long eventTime = mAssistRingBuffer.getTime(i);
 +                if (i == startIndex && eventTime < horizonStartTime) {
 +                    eventTime = horizonStartTime;
 +                }
-+                final long duration = endTime - eventTime;
++                final long duration = Math.max(0L, endTime - eventTime);
 +                final float weight = duration;
 +                sumLux += mAssistRingBuffer.getLux(i) * weight;
 +                totalWeight += weight;
 +                endTime = eventTime;
 +            }
-+            if (totalWeight <= 0) {
-+                return mAssistRingBuffer.getLux(N - 1);
++            if (totalWeight <= 0f) {
++                return Math.max(0f, mAssistRingBuffer.getLux(N - 1));
 +            }
-+            return sumLux / totalWeight;
++            return Math.max(0f, sumLux / totalWeight);
 +        }
 +
 +        void arbitrate(long time, float mainFastLux, float mainSlowLux,
@@ -338,24 +354,33 @@ index f56ab27..2969fd2 100644
 +            }
 +
 +            // Darkening condition check on main sensor:
-+            // Only trigger false-drop suppression when main sensor plunges to near-zero (CWB collapse)
-+            // while assist sensor reads genuine ambient light. Prevents false override when stepping into shade.
++            // 1. CWB false drop: front plunges near zero while rear reads ambient light
++            // 2. Hand occlusion (gaming/landscape): hand covers front under-display sensor,
++            //    causing front to drop below darkening threshold and fall significantly below rear
++            final boolean isDarkening = (mainFastLux <= darkeningThreshold);
++            final boolean isCwbDrop = (mainFastLux <= CWB_FALSE_DROP_MAX_LUX
++                    && mAssistFastLux >= ASSIST_MIN_OVERRIDE_LUX);
++            final boolean isHandOccluded = (mainFastLux < mAssistFastLux * HAND_OCCLUSION_RATIO
++                    && mAssistFastLux >= 15.0f);
++
 +            if (!mUseAssistSensor) {
-+                if (mainFastLux <= CWB_FALSE_DROP_MAX_LUX
-+                        && mainFastLux <= darkeningThreshold
-+                        && mAssistFastLux >= ASSIST_MIN_OVERRIDE_LUX
-+                        && (mAssistFastLux - mainFastLux) >= ASSIST_MIN_DELTA_LUX) {
-+                    log("CWB false drop detected (main=" + mainFastLux + " lux, assist="
-+                            + mAssistFastLux + " lux). Engaging assist sensor.");
++                if (isDarkening && (isCwbDrop || isHandOccluded)) {
++                    log("Front drop/occlusion detected (main=" + mainFastLux + " lux, assist="
++                            + mAssistFastLux + " lux, darkeningThreshold=" + darkeningThreshold
++                            + "). Engaging assist sensor.");
 +                    mUseAssistSensor = true;
 +                }
 +            } else {
 +                // Recovery / Switch-back condition:
-+                // Revert if main sensor recovers from CWB drop, or if assist sensor also detects true darkness,
++                // Revert if main sensor recovers (hand moved or content normalized),
++                // or if true darkness is detected across both sensors,
 +                // or if main sensor reads higher than assist.
-+                if (mainFastLux > CWB_FALSE_DROP_MAX_LUX
-+                        || mAssistFastLux <= CWB_FALSE_DROP_MAX_LUX
-+                        || mainFastLux >= mAssistFastLux) {
++                final boolean handRemoved = (mainFastLux >= mAssistFastLux * HAND_RECOVERY_RATIO
++                        || mainFastLux >= brighteningThreshold);
++                final boolean trueDarkness = (mainFastLux <= TRUE_DARKNESS_LUX
++                        && mAssistFastLux <= TRUE_DARKNESS_LUX);
++
++                if (handRemoved || trueDarkness || mainFastLux >= mAssistFastLux) {
 +                    log("Switching back to main sensor (main=" + mainFastLux + " lux, assist="
 +                            + mAssistFastLux + " lux).");
 +                    mUseAssistSensor = false;
@@ -379,6 +404,3 @@ index f56ab27..2969fd2 100644
      public static class Injector {
          public Handler getBackgroundThreadHandler() {
              return BackgroundThread.getHandler();
--- 
-2.47.3
-
