@@ -72,9 +72,14 @@ static constexpr char kGoldMaxNode[] = "/sys/devices/system/cpu/cpufreq/policy2/
 static constexpr Tier kNormalTiers[] = {
         {38000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
 };
+// Normal but not Normal: relaxed skin ceiling (40 C) to avoid micro-stuttering during active feed
+static constexpr Tier kNormalPlusTiers[] = {
+        {40000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
+};
 // A touch that goes on longer than this (scrolling a feed) is no longer boosted in the normal
 // profile. AOSP describes touch boost as a short frequency floor after a touch (jank_capacity).
 static constexpr auto kTouchBurst = 1500ms;
+static constexpr auto kTouchBurstPlus = 2500ms;
 
 // The game profile (Performance mode) allows everything up to ~35 C, then 2208/2323/2400 MHz up
 // to 41 C and 1920..2073 MHz at 43 C. While a game is touched, lift it by the board temperature
@@ -84,6 +89,11 @@ static constexpr Tier kGameTiers[] = {
         {41000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
         {43000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
         {45000, 2323200, "cpu2:2323200 cpu5:2323200 cpu7:2515200"},
+};
+
+// Ultra Performance (Bypass Everything): unconstrained boost with no thermal throttle down
+static constexpr Tier kBypassTiers[] = {
+        {100000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
 };
 
 // The boost is renewed every second while it is wanted, so it ends by itself within a few
@@ -124,7 +134,17 @@ class Booster {
     }
 
     bool sustainedLocked() const {
-        return mTouch && !mLaunch && Clock::now() - mTouchStart >= kTouchBurst;
+        std::string value;
+        auto burst = kTouchBurst;
+        if (ReadFileToString(kScenarioNode, &value)) {
+            std::string scenario = android::base::Trim(value);
+            if (scenario == "2") {
+                burst = kTouchBurstPlus;
+            } else if (scenario == "6" || scenario == "18" || scenario == "19" || scenario == "20") {
+                return false;
+            }
+        }
+        return mTouch && !mLaunch && Clock::now() - mTouchStart >= burst;
     }
 
     void applyLocked() {
@@ -183,12 +203,24 @@ class Booster {
         std::string scenario = android::base::Trim(value);
         std::span<const Tier> tiers;
         std::string tempNode;
-        if (scenario == "0") {
+        if (scenario == "1" || scenario == "11") {
+            // Ultra Cool Battery: Suppress all boosts to keep thermals strictly low
+            return nullptr;
+        } else if (scenario == "0") {
             if (sustainedTouch) return nullptr;
             tiers = kNormalTiers;
             tempNode = skinTempNode();
+        } else if (scenario == "2") {
+            // Normal but not Normal: Relaxed skin ceiling and longer burst
+            if (sustainedTouch) return nullptr;
+            tiers = kNormalPlusTiers;
+            tempNode = skinTempNode();
         } else if (scenario == "18" || scenario == "19" || scenario == "20") {
             tiers = kGameTiers;
+            tempNode = kBoardTempNode;
+        } else if (scenario == "6") {
+            // Ultra Performance (Bypass Everything): Unconstrained max clocks
+            tiers = kBypassTiers;
             tempNode = kBoardTempNode;
         } else {
             return nullptr;
