@@ -93,7 +93,7 @@ index f56ab2790..4a43edf32 100644
          updateAmbientLux(time);
      }
  
-@@ -1712,6 +1752,282 @@ public class AutomaticBrightnessController {
+@@ -1712,6 +1752,287 @@ public class AutomaticBrightnessController {
          }
      }
  
@@ -295,22 +295,27 @@ index f56ab2790..4a43edf32 100644
 +                return;
 +            }
 +
-+            if (fLux < DARK_ROOM_LUX && rLux < DARK_ROOM_LUX) {
-+                mFrontOccluded = false;
++            if (mFrontOccluded) {
++                // Uncovered (the front is back near the held level or well above the rear), or
++                // the rear went dark too, so the room really got darker
++                if (fLux >= 0.5f * mLastStablePreOcclusionLux || fLux >= 2.0f * rLux
++                        || rLux <= OCCLUSION_ASSIST_MAX_LUX) {
++                    mFrontOccluded = false;
++                }
 +                return;
 +            }
 +
-+            if (rLux >= 20.0f && (fLux <= 5.0f || fLux < 0.25f * rLux)) {
-+                if (!mFrontOccluded) {
-+                    if (currentAmbientLux > 0f) {
-+                        mLastStablePreOcclusionLux = currentAmbientLux;
-+                    } else {
-+                        mLastStablePreOcclusionLux = rLux * 0.85f;
-+                    }
-+                }
++            // Backlit: the rear sees far more light than the front
++            final boolean backlit = rLux >= 20.0f && (fLux <= 5.0f || fLux < 0.25f * rLux);
++            // Covered indoors (a finger in landscape): indoors the rear reads 0.1-0.2x the
++            // front, so a front that drops below a lit rear is blocked, not a darker room
++            final boolean covered = currentAmbientLux >= OCCLUSION_MAIN_MIN_LUX
++                    && fLux < 0.25f * currentAmbientLux
++                    && rLux > OCCLUSION_ASSIST_MAX_LUX && fLux < rLux;
++            if (backlit || covered) {
++                mLastStablePreOcclusionLux =
++                        currentAmbientLux > 0f ? currentAmbientLux : rLux * 0.85f;
 +                mFrontOccluded = true;
-+            } else if (fLux >= 0.60f * rLux || fLux >= 20.0f) {
-+                mFrontOccluded = false;
 +            }
 +        }
 +
