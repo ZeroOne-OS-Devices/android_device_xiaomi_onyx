@@ -93,7 +93,7 @@ index f56ab2790..4a43edf32 100644
          updateAmbientLux(time);
      }
  
-@@ -1712,6 +1752,280 @@ public class AutomaticBrightnessController {
+@@ -1712,6 +1752,282 @@ public class AutomaticBrightnessController {
          }
      }
  
@@ -233,7 +233,8 @@ index f56ab2790..4a43edf32 100644
 +
 +            mPolicyHandler.post(() -> {
 +                if (mEnabled && mLightSensorEnabled) {
-+                    long now = mClock.uptimeMillis();
++                    // The ring buffer runs on elapsed realtime, like the main sensor's event times
++                    long now = mClock.getSensorEventScaleTime();
 +                    float fused = calculateFusedLux(now, mAmbientLux);
 +                    if (mFrontOccluded || (!mRearOccluded && mLastRearLux > mLastFrontLux * 2.0f)) {
 +                        applyLightSensorMeasurement(now, fused);
@@ -321,7 +322,8 @@ index f56ab2790..4a43edf32 100644
 +            float fLux = mLastFrontLux >= 0f ? mLastFrontLux : 0f;
 +            float rLux = mLastRearLux >= 0f ? mLastRearLux : 0f;
 +
-+            if (time - mLightSensorEnableTime < 200L) {
++            // mLightSensorEnableTime is in uptime
++            if (mClock.uptimeMillis() - mLightSensorEnableTime < 200L) {
 +                if (!mHasFrontEvent || !mHasRearEvent) {
 +                    if (fLux <= 0f && rLux <= 0f && mLastObservedLux > 0f) {
 +                        return mLastObservedLux;
