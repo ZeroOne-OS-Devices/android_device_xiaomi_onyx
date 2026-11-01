@@ -43,6 +43,6 @@
             </point>
         </sdrHdrRatioMap>
     </highBrightnessMode>
-    <ambientLightHorizonLong>5000</ambientLightHorizonLong>
-    <ambientLightHorizonShort>2000</ambientLightHorizonShort>
+    <ambientLightHorizonLong>1500</ambientLightHorizonLong>
+    <ambientLightHorizonShort>1000</ambientLightHorizonShort>
 </displayConfiguration>
