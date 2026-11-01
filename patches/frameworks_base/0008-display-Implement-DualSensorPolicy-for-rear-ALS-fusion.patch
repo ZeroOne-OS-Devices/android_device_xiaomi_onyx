@@ -1,19 +1,5 @@
-From 1b31c319a99c0ff2836ca73401a6e0c99f62a612 Mon Sep 17 00:00:00 2001
-From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
-Date: Sat, 31 Oct 2026 13:39:28 +0700
-Subject: [PATCH] display: Implement OEM-grade DualSensorPolicy for rear ALS fusion
-
-- Fix timestamp skew: align assist sensor event timestamps using TimeUnit.NANOSECONDS.toMillis(event.timestamp) to prevent negative ring buffer weights and negative lux readings.
-- Add non-negative duration guards in calculateAssistLux to prevent negative integral accumulation under timestamp jitter.
-- Multi-scenario occlusion arbitration: implement hand occlusion ratio detection (front < assist * 0.45, assist >= 15 lux) for landscape gaming to prevent false darkening when fingers cover the front under-display sensor.
-- Preserve table/bed occlusion guard (front >= 15 lux, assist <= 1.5 lux) and direct sunlight veto (>= 8000 lux).
-
----
- .../AutomaticBrightnessController.java        | 325 ++++++++++++++++++
- 1 file changed, 325 insertions(+)
-
 diff --git a/services/core/java/com/android/server/display/AutomaticBrightnessController.java b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
-index f56ab2790..314369a94 100644
+index f56ab2790..4a43edf32 100644
 --- a/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 +++ b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 @@ -35,6 +35,7 @@ import android.hardware.Sensor;
@@ -94,47 +80,41 @@ index f56ab2790..314369a94 100644
          }
          return false;
      }
-@@ -975,6 +1011,15 @@ public class AutomaticBrightnessController {
-         mSlowAmbientLux = calculateAmbientLux(time, mAmbientLightHorizonLong);
-         mFastAmbientLux = calculateAmbientLux(time, mAmbientLightHorizonShort);
- 
+@@ -781,7 +817,11 @@ public class AutomaticBrightnessController {
+             // switch to using the steady-state sample rate after grabbing the initial light sample
+             adjustLightSensorRate(mNormalLightSensorRate);
+         }
+-        applyLightSensorMeasurement(time, lux);
++        float fusedLux = lux;
 +        if (mSupportDualSensorPolicy && mDualSensorPolicy != null) {
-+            mDualSensorPolicy.arbitrate(time, mFastAmbientLux, mSlowAmbientLux,
-+                    mAmbientDarkeningThreshold, mAmbientBrighteningThreshold);
-+            if (mDualSensorPolicy.isUsingAssistSensor()) {
-+                mFastAmbientLux = mDualSensorPolicy.getAssistFastLux();
-+                mSlowAmbientLux = mDualSensorPolicy.getAssistSlowLux();
-+            }
++            fusedLux = mDualSensorPolicy.onMainLightSensorEvent(time, lux, mAmbientLux);
 +        }
-+
-         if ((mSlowAmbientLux >= mAmbientBrighteningThreshold
-                 && mFastAmbientLux >= mAmbientBrighteningThreshold
-                 && nextBrightenTransition <= time)
-@@ -1712,6 +1757,293 @@ public class AutomaticBrightnessController {
++        applyLightSensorMeasurement(time, fusedLux);
+         updateAmbientLux(time);
+     }
+ 
+@@ -1712,6 +1752,280 @@ public class AutomaticBrightnessController {
          }
      }
  
 +    /**
-+     * Dual-ALS fusion policy for under-display ambient light sensors.
-+     * Prevents auto-brightness hunting and false 0-lux dropouts on bright content
-+     * by arbitrating between front Behind-OLED ALS and rear ambient light sensor.
++     * Dual-ALS pre-filter fusion policy for under-display ambient light sensors.
++     * Fuses front behind-OLED ALS and rear ALS at the entry point of the AOSP
++     * measurement buffer, maintaining full compatibility with AOSP debounce and hysteresis.
 +     */
 +    private final class DualSensorPolicy implements SensorEventListener {
 +        private static final String POLICY_TAG = "DualSensorPolicy";
 +        private static final int ASSIST_LIGHT_SENSOR_TYPE = 33171055; // xiaomi.sensor.back_lux
 +        private static final String ASSIST_LIGHT_SENSOR_STR = "xiaomi.sensor.back_lux";
-+        private static final long TORCH_OFF_COOLDOWN_MS = 1000L;
-+        private static final float DIRECT_SUNLIGHT_LUX = 8000.0f;
++        private static final long TORCH_OFF_COOLDOWN_MS = 500L;
 +        private static final float OCCLUSION_MAIN_MIN_LUX = 15.0f;
 +        private static final float OCCLUSION_ASSIST_MAX_LUX = 1.5f;
-+        private static final float CWB_FALSE_DROP_MAX_LUX = 2.5f;
-+        private static final float ASSIST_MIN_OVERRIDE_LUX = 5.0f;
-+        private static final float HAND_OCCLUSION_RATIO = 0.45f;
-+        private static final float HAND_RECOVERY_RATIO = 0.75f;
-+        private static final float TRUE_DARKNESS_LUX = 3.0f;
++        private static final float DESK_UNOCCLUDE_ASSIST_LUX = 4.0f;
++        private static final float DESK_UNOCCLUDE_MAIN_LUX = 10.0f;
++        private static final long DESK_DEBOUNCE_MS = 500L;
++        private static final float DARK_ROOM_LUX = 15.0f;
 +
 +        private final Sensor mAssistSensor;
-+        private final AmbientLightRingBuffer mAssistRingBuffer;
 +        private final Handler mPolicyHandler;
 +        private final CameraManager mCameraManager;
 +        private final CameraManager.TorchCallback mTorchCallback;
@@ -142,15 +122,24 @@ index f56ab2790..314369a94 100644
 +        private boolean mEnabled;
 +        private volatile boolean mIsTorchOn;
 +        private volatile long mLastTorchOffTime;
-+        private float mAssistFastLux = Float.NaN;
-+        private float mAssistSlowLux = Float.NaN;
-+        private boolean mUseAssistSensor;
-+        private boolean mRearOccluded;
++
++        private float mLastFrontLux = -1.0f;
++        private long mLastFrontTime = 0L;
++        private float mLastRearLux = -1.0f;
++        private long mLastRearTime = 0L;
++        private boolean mHasFrontEvent = false;
++        private boolean mHasRearEvent = false;
++
++        private boolean mRearOccluded = false;
++        private long mRearOccludeCandidateSince = 0L;
++        private long mRearUnoccludeCandidateSince = 0L;
++
++        private boolean mFrontOccluded = false;
++        private float mLastStablePreOcclusionLux = 100.0f;
 +
 +        DualSensorPolicy(Context context, SensorManager sensorManager, Handler handler,
 +                Clock clock, int sensorRate, int horizonLong, int horizonShort) {
 +            mPolicyHandler = handler;
-+            mAssistRingBuffer = new AmbientLightRingBuffer(sensorRate, horizonLong, clock);
 +
 +            Sensor assist = sensorManager.getDefaultSensor(ASSIST_LIGHT_SENSOR_TYPE);
 +            if (assist == null) {
@@ -175,6 +164,9 @@ index f56ab2790..314369a94 100644
 +                            mIsTorchOn = enabled;
 +                            if (!enabled) {
 +                                mLastTorchOffTime = SystemClock.elapsedRealtime();
++                            } else {
++                                mRearOccluded = false;
++                                mFrontOccluded = false;
 +                            }
 +                        }
 +                    };
@@ -193,41 +185,29 @@ index f56ab2790..314369a94 100644
 +            }
 +        }
 +
-+        private void log(String msg) {
-+            Slog.i(POLICY_TAG, msg);
-+        }
-+
 +        boolean hasAssistSensor() {
 +            return mAssistSensor != null;
-+        }
-+
-+        boolean isUsingAssistSensor() {
-+            return mUseAssistSensor;
-+        }
-+
-+        float getAssistFastLux() {
-+            return mAssistFastLux;
-+        }
-+
-+        float getAssistSlowLux() {
-+            return mAssistSlowLux;
 +        }
 +
 +        void setEnabled(boolean enable) {
 +            if (enable) {
 +                if (!mEnabled && mAssistSensor != null) {
 +                    mEnabled = true;
-+                    mAssistRingBuffer.clear();
-+                    mUseAssistSensor = false;
++                    mLastFrontLux = -1.0f;
++                    mLastRearLux = -1.0f;
++                    mHasFrontEvent = false;
++                    mHasRearEvent = false;
 +                    mRearOccluded = false;
++                    mFrontOccluded = false;
++                    mRearOccludeCandidateSince = 0L;
++                    mRearUnoccludeCandidateSince = 0L;
 +                    mSensorManager.registerListener(this, mAssistSensor,
 +                            mNormalLightSensorRate * 1000, mPolicyHandler);
 +                }
 +            } else if (mEnabled) {
 +                mEnabled = false;
-+                mUseAssistSensor = false;
 +                mRearOccluded = false;
-+                mAssistRingBuffer.clear();
++                mFrontOccluded = false;
 +                if (mAssistSensor != null) {
 +                    mSensorManager.unregisterListener(this);
 +                }
@@ -247,145 +227,134 @@ index f56ab2790..314369a94 100644
 +            if (Float.isNaN(lux) || lux < 0f) {
 +                return;
 +            }
-+            mAssistRingBuffer.prune(time - mAmbientLightHorizonLong);
-+            mAssistRingBuffer.push(time, lux);
++            mLastRearLux = lux;
++            mLastRearTime = time;
++            mHasRearEvent = true;
++
++            mPolicyHandler.post(() -> {
++                if (mEnabled && mLightSensorEnabled) {
++                    long now = mClock.uptimeMillis();
++                    float fused = calculateFusedLux(now, mAmbientLux);
++                    if (mFrontOccluded || (!mRearOccluded && mLastRearLux > mLastFrontLux * 2.0f)) {
++                        applyLightSensorMeasurement(now, fused);
++                        updateAmbientLux(now);
++                    }
++                }
++            });
 +        }
 +
 +        @Override
 +        public void onAccuracyChanged(Sensor sensor, int accuracy) {
 +        }
 +
-+        private float calculateAssistLux(long now, long horizon) {
-+            final int N = mAssistRingBuffer.size();
-+            if (N == 0) {
-+                return Float.NaN;
-+            }
-+            final long horizonStartTime = now - horizon;
-+            int startIndex = 0;
-+            for (int i = 0; i < N - 1; i++) {
-+                if (mAssistRingBuffer.getTime(i + 1) > horizonStartTime) {
-+                    startIndex = i;
-+                    break;
-+                }
-+            }
-+
-+            long effectiveNow = now;
-+            long latestEventTime = mAssistRingBuffer.getTime(N - 1);
-+            if (latestEventTime > effectiveNow) {
-+                effectiveNow = latestEventTime;
-+            }
-+
-+            float sumLux = 0f;
-+            float totalWeight = 0f;
-+            long endTime = effectiveNow;
-+            for (int i = N - 1; i >= startIndex; i--) {
-+                long eventTime = mAssistRingBuffer.getTime(i);
-+                if (i == startIndex && eventTime < horizonStartTime) {
-+                    eventTime = horizonStartTime;
-+                }
-+                final long duration = Math.max(0L, endTime - eventTime);
-+                final float weight = duration;
-+                sumLux += mAssistRingBuffer.getLux(i) * weight;
-+                totalWeight += weight;
-+                endTime = eventTime;
-+            }
-+            if (totalWeight <= 0f) {
-+                return Math.max(0f, mAssistRingBuffer.getLux(N - 1));
-+            }
-+            return Math.max(0f, sumLux / totalWeight);
-+        }
-+
-+        void arbitrate(long time, float mainFastLux, float mainSlowLux,
-+                float darkeningThreshold, float brighteningThreshold) {
-+            if (!mEnabled || mAssistSensor == null) {
-+                mUseAssistSensor = false;
-+                return;
-+            }
-+
-+            // Direct Sunlight Veto: If front sensor detects blazing sunlight (>= 8000 lux),
-+            // give front sensor 100% immediate control to push HBM without interference.
-+            if (mainFastLux >= DIRECT_SUNLIGHT_LUX) {
-+                if (mUseAssistSensor) {
-+                    log("Direct sunlight override (main=" + mainFastLux + " lux). Releasing assist.");
-+                }
-+                mUseAssistSensor = false;
-+                return;
-+            }
-+
-+            mAssistFastLux = calculateAssistLux(time, mAmbientLightHorizonShort);
-+            mAssistSlowLux = calculateAssistLux(time, mAmbientLightHorizonLong);
-+
-+            if (Float.isNaN(mAssistFastLux)) {
-+                mUseAssistSensor = false;
-+                return;
-+            }
-+            if (Float.isNaN(mAssistSlowLux)) {
-+                mAssistSlowLux = mAssistFastLux;
-+            }
-+
-+            // Occlusion Heuristic: Detect if phone back is resting on table/bed or mounted in bike holder
-+            if (mainFastLux >= OCCLUSION_MAIN_MIN_LUX && mAssistFastLux <= OCCLUSION_ASSIST_MAX_LUX) {
-+                if (!mRearOccluded) {
-+                    log("Rear sensor occluded (front=" + mainFastLux + ", rear=" + mAssistFastLux
-+                            + "). Bypassing.");
-+                }
-+                mRearOccluded = true;
-+            } else if (mAssistFastLux > OCCLUSION_ASSIST_MAX_LUX * 2.0f) {
-+                if (mRearOccluded) {
-+                    log("Rear sensor unoccluded (rear=" + mAssistFastLux + ").");
-+                }
++        private void evaluateDeskSchmittTrigger(long time, float fLux, float rLux) {
++            if (fLux < DARK_ROOM_LUX && rLux < DARK_ROOM_LUX) {
 +                mRearOccluded = false;
-+            }
-+
-+            if (mRearOccluded) {
-+                mUseAssistSensor = false;
++                mRearOccludeCandidateSince = 0L;
++                mRearUnoccludeCandidateSince = 0L;
 +                return;
 +            }
 +
-+            final boolean torchBlinded = mIsTorchOn
-+                    || (SystemClock.elapsedRealtime() - mLastTorchOffTime < TORCH_OFF_COOLDOWN_MS);
-+
-+            if (torchBlinded) {
-+                if (mUseAssistSensor) {
-+                    log("Torch active, releasing assist sensor.");
-+                }
-+                mUseAssistSensor = false;
++            if (mIsTorchOn || (SystemClock.elapsedRealtime() - mLastTorchOffTime < TORCH_OFF_COOLDOWN_MS)) {
++                mRearOccluded = false;
 +                return;
 +            }
 +
-+            // Darkening condition check on main sensor:
-+            // 1. CWB false drop: front plunges near zero while rear reads ambient light
-+            // 2. Hand occlusion (gaming/landscape): hand covers front under-display sensor,
-+            //    causing front to drop below darkening threshold and fall significantly below rear
-+            final boolean isDarkening = (mainFastLux <= darkeningThreshold);
-+            final boolean isCwbDrop = (mainFastLux <= CWB_FALSE_DROP_MAX_LUX
-+                    && mAssistFastLux >= ASSIST_MIN_OVERRIDE_LUX);
-+            final boolean isHandOccluded = (mainFastLux < mAssistFastLux * HAND_OCCLUSION_RATIO
-+                    && mAssistFastLux >= 15.0f);
-+
-+            if (!mUseAssistSensor) {
-+                if (isDarkening && (isCwbDrop || isHandOccluded)) {
-+                    log("Front drop/occlusion detected (main=" + mainFastLux + " lux, assist="
-+                            + mAssistFastLux + " lux, darkeningThreshold=" + darkeningThreshold
-+                            + "). Engaging assist sensor.");
-+                    mUseAssistSensor = true;
++            if (!mRearOccluded) {
++                if (fLux >= OCCLUSION_MAIN_MIN_LUX && rLux <= OCCLUSION_ASSIST_MAX_LUX) {
++                    if (mRearOccludeCandidateSince == 0L) {
++                        mRearOccludeCandidateSince = time;
++                    } else if (time - mRearOccludeCandidateSince >= DESK_DEBOUNCE_MS) {
++                        mRearOccluded = true;
++                        mRearOccludeCandidateSince = 0L;
++                    }
++                } else {
++                    mRearOccludeCandidateSince = 0L;
 +                }
 +            } else {
-+                // Recovery / Switch-back condition:
-+                // Revert if main sensor recovers (hand moved or content normalized),
-+                // or if true darkness is detected across both sensors,
-+                // or if main sensor reads higher than assist.
-+                final boolean handRemoved = (mainFastLux >= mAssistFastLux * HAND_RECOVERY_RATIO
-+                        || mainFastLux >= brighteningThreshold);
-+                final boolean trueDarkness = (mainFastLux <= TRUE_DARKNESS_LUX
-+                        && mAssistFastLux <= TRUE_DARKNESS_LUX);
-+
-+                if (handRemoved || trueDarkness || mainFastLux >= mAssistFastLux) {
-+                    log("Switching back to main sensor (main=" + mainFastLux + " lux, assist="
-+                            + mAssistFastLux + " lux).");
-+                    mUseAssistSensor = false;
++                if (rLux >= DESK_UNOCCLUDE_ASSIST_LUX) {
++                    if (mRearUnoccludeCandidateSince == 0L) {
++                        mRearUnoccludeCandidateSince = time;
++                    } else if (time - mRearUnoccludeCandidateSince >= DESK_DEBOUNCE_MS) {
++                        mRearOccluded = false;
++                        mRearUnoccludeCandidateSince = 0L;
++                    }
++                } else if (fLux < DESK_UNOCCLUDE_MAIN_LUX) {
++                    mRearOccluded = false;
++                    mRearUnoccludeCandidateSince = 0L;
++                } else {
++                    mRearUnoccludeCandidateSince = 0L;
 +                }
 +            }
++        }
++
++        private void evaluateFrontOcclusion(float fLux, float rLux, float currentAmbientLux) {
++            if (mRearOccluded || mIsTorchOn) {
++                mFrontOccluded = false;
++                return;
++            }
++
++            if (fLux < DARK_ROOM_LUX && rLux < DARK_ROOM_LUX) {
++                mFrontOccluded = false;
++                return;
++            }
++
++            if (rLux >= 20.0f && (fLux <= 5.0f || fLux < 0.25f * rLux)) {
++                if (!mFrontOccluded) {
++                    if (currentAmbientLux > 0f) {
++                        mLastStablePreOcclusionLux = currentAmbientLux;
++                    } else {
++                        mLastStablePreOcclusionLux = rLux * 0.85f;
++                    }
++                }
++                mFrontOccluded = true;
++            } else if (fLux >= 0.60f * rLux || fLux >= 20.0f) {
++                mFrontOccluded = false;
++            }
++        }
++
++        float calculateFusedLux(long time, float currentAmbientLux) {
++            if (mIsTorchOn || (SystemClock.elapsedRealtime() - mLastTorchOffTime < TORCH_OFF_COOLDOWN_MS)) {
++                return mLastFrontLux >= 0f ? mLastFrontLux : (mLastObservedLux > 0f ? mLastObservedLux : 100.0f);
++            }
++
++            float fLux = mLastFrontLux >= 0f ? mLastFrontLux : 0f;
++            float rLux = mLastRearLux >= 0f ? mLastRearLux : 0f;
++
++            if (time - mLightSensorEnableTime < 200L) {
++                if (!mHasFrontEvent || !mHasRearEvent) {
++                    if (fLux <= 0f && rLux <= 0f && mLastObservedLux > 0f) {
++                        return mLastObservedLux;
++                    }
++                }
++            }
++
++            evaluateDeskSchmittTrigger(time, fLux, rLux);
++            evaluateFrontOcclusion(fLux, rLux, currentAmbientLux);
++
++            if (mRearOccluded) {
++                return fLux;
++            }
++
++            if (mFrontOccluded) {
++                if (rLux > mLastStablePreOcclusionLux * 2.0f) {
++                    return rLux * 0.85f;
++                }
++                return Math.max(fLux, mLastStablePreOcclusionLux);
++            }
++
++            if (rLux > fLux * 2.0f && fLux >= OCCLUSION_MAIN_MIN_LUX) {
++                return 0.75f * fLux + 0.25f * rLux;
++            }
++
++            return fLux;
++        }
++
++        float onMainLightSensorEvent(long time, float lux, float currentAmbientLux) {
++            mLastFrontLux = lux;
++            mLastFrontTime = time;
++            mHasFrontEvent = true;
++            return calculateFusedLux(time, currentAmbientLux);
 +        }
 +
 +        void dump(PrintWriter pw) {
@@ -393,10 +362,11 @@ index f56ab2790..314369a94 100644
 +            pw.println("    mSupportDualSensorPolicy=" + mSupportDualSensorPolicy);
 +            pw.println("    mEnabled=" + mEnabled);
 +            pw.println("    mAssistSensor=" + (mAssistSensor != null ? mAssistSensor.getName() : "null"));
-+            pw.println("    mUseAssistSensor=" + mUseAssistSensor);
++            pw.println("    mLastFrontLux=" + mLastFrontLux);
++            pw.println("    mLastRearLux=" + mLastRearLux);
 +            pw.println("    mRearOccluded=" + mRearOccluded);
-+            pw.println("    mAssistFastLux=" + mAssistFastLux);
-+            pw.println("    mAssistSlowLux=" + mAssistSlowLux);
++            pw.println("    mFrontOccluded=" + mFrontOccluded);
++            pw.println("    mLastStablePreOcclusionLux=" + mLastStablePreOcclusionLux);
 +            pw.println("    mIsTorchOn=" + mIsTorchOn);
 +        }
 +    }
