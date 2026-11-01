@@ -537,6 +537,7 @@ PRODUCT_PACKAGES += \
     android.hardware.wifi-service \
     hostapd \
     hostapd_cli \
+    iw \
     libwifi-hal-qcom \
     wpa_cli \
     wpa_supplicant \
