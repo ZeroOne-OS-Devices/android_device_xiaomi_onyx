@@ -1,11 +1,12 @@
 diff --git a/services/core/java/com/android/server/display/AutomaticBrightnessController.java b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
-index f56ab27..c3c19cc 100644
+index f56ab27..2eb3567 100644
 --- a/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 +++ b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
-@@ -31,18 +31,24 @@ import android.app.TaskStackListener;
+@@ -31,18 +31,25 @@ import android.app.TaskStackListener;
  import android.content.Context;
  import android.content.pm.ApplicationInfo;
  import android.content.pm.PackageManager;
++import android.database.ContentObserver;
 +import android.graphics.Rect;
  import android.hardware.Sensor;
  import android.hardware.SensorEvent;
@@ -27,7 +28,7 @@ index f56ab27..c3c19cc 100644
  import android.os.Trace;
  import android.os.UserHandle;
  import android.provider.Settings;
-@@ -51,13 +57,21 @@ import android.util.IndentingPrintWriter;
+@@ -51,13 +58,21 @@ import android.util.IndentingPrintWriter;
  import android.util.MathUtils;
  import android.util.Slog;
  import android.util.SparseArray;
@@ -49,7 +50,7 @@ index f56ab27..c3c19cc 100644
  import com.android.server.display.brightness.BrightnessEvent;
  import com.android.server.display.brightness.clamper.BrightnessClamperController;
  import com.android.server.display.config.HysteresisLevels;
-@@ -109,6 +123,43 @@ public class AutomaticBrightnessController {
+@@ -109,6 +124,49 @@ public class AutomaticBrightnessController {
      private static final int BRIGHTNESS_ADJUSTMENT_SAMPLE_DEBOUNCE_MILLIS = 10000;
  
      private static final int MSG_UPDATE_AMBIENT_LUX = 1;
@@ -90,10 +91,16 @@ index f56ab27..c3c19cc 100644
 +    private static final int[] MIUI_TOUCH_COVER_RECT = {0, 0, 1440, 750};
 +    private static final long MIUI_TOUCH_EVENT_DEBOUNCE_MS = 1000;
 +    private static final long MIUI_TORCH_OFF_ASSIST_DELAY_MS = 1800;
++    // In a game, darker front samples are dropped for 60 s after it starts and for 180 s after
++    // the last touch over the ALS. HyperOS takes the games from a cloud list; here
++    // GameSpaceService sets this for the games of the ZeroEngine game list
++    private static final String MIUI_GAMING_MODE_ACTIVE = "ax_gaming_mode_active";
++    private static final long MIUI_GAME_ENTER_DROP_MS = 60000;
++    private static final long MIUI_GAME_TOUCH_DROP_MS = 180000;
      private static final int MSG_BRIGHTNESS_ADJUSTMENT_SAMPLE = 2;
      private static final int MSG_INVALIDATE_CURRENT_SHORT_TERM_MODEL = 3;
      private static final int MSG_UPDATE_FOREGROUND_APP = 4;
-@@ -302,6 +353,9 @@ public class AutomaticBrightnessController {
+@@ -302,6 +360,9 @@ public class AutomaticBrightnessController {
  
      private boolean mAutoBrightnessOneShot;
  
@@ -103,7 +110,7 @@ index f56ab27..c3c19cc 100644
      AutomaticBrightnessController(Callbacks callbacks, Looper looper,
              SensorManager sensorManager, Sensor lightSensor,
              SparseArray<BrightnessMappingStrategy> brightnessMappingStrategyMap,
-@@ -383,6 +437,15 @@ public class AutomaticBrightnessController {
+@@ -383,6 +444,15 @@ public class AutomaticBrightnessController {
              mLightSensor = lightSensor;
          }
  
@@ -119,7 +126,7 @@ index f56ab27..c3c19cc 100644
          mActivityTaskManager = ActivityTaskManager.getService();
          mPackageManager = mContext.getPackageManager();
          mTaskStackListener = new TaskStackListenerImpl();
-@@ -688,6 +751,9 @@ public class AutomaticBrightnessController {
+@@ -688,6 +758,9 @@ public class AutomaticBrightnessController {
          ipw.println("mRecentLightSamples=" + mRecentLightSamples);
          ipw.println("mAmbientLightRingBuffer=" + mAmbientLightRingBuffer);
          ipw.println("mScreenAutoBrightness=" + mScreenAutoBrightness);
@@ -129,7 +136,7 @@ index f56ab27..c3c19cc 100644
          ipw.println("mDisplayPolicy=" + DisplayPowerRequest.policyToString(mDisplayPolicy));
          ipw.println("mShortTermModel=");
  
-@@ -752,6 +818,9 @@ public class AutomaticBrightnessController {
+@@ -752,6 +825,9 @@ public class AutomaticBrightnessController {
                  registerForegroundAppUpdater();
                  mSensorManager.registerListener(mLightSensorListener, mLightSensor,
                          mCurrentLightSensorRate * 1000, mHandler);
@@ -139,7 +146,7 @@ index f56ab27..c3c19cc 100644
                  return true;
              }
          } else if (mLightSensorEnabled) {
-@@ -769,12 +838,19 @@ public class AutomaticBrightnessController {
+@@ -769,12 +845,22 @@ public class AutomaticBrightnessController {
              mHandler.removeMessages(MSG_UPDATE_AMBIENT_LUX);
              unregisterForegroundAppUpdater();
              mSensorManager.unregisterListener(mLightSensorListener);
@@ -153,13 +160,16 @@ index f56ab27..c3c19cc 100644
      private void handleLightSensorEvent(long time, float lux) {
          Trace.traceCounter(Trace.TRACE_TAG_POWER, "ALS", (int) lux);
 +        if (mMiuiPolicy != null && mAmbientLuxValid
-+                && mMiuiPolicy.isTouchCoverProtectionActive()) {
++                && (mMiuiPolicy.isTouchCoverProtectionActive()
++                        || (lux <= mAmbientLightRingBuffer.getMaxLux(time,
++                                mAmbientLightHorizonShort)
++                                && mMiuiPolicy.dropDecreaseLuxInGame()))) {
 +            return;
 +        }
          mHandler.removeMessages(MSG_UPDATE_AMBIENT_LUX);
  
          if (mAmbientLightRingBuffer.size() == 0) {
-@@ -787,7 +863,7 @@ public class AutomaticBrightnessController {
+@@ -787,7 +873,7 @@ public class AutomaticBrightnessController {
  
      private void applyLightSensorMeasurement(long time, float lux) {
          mRecentLightSamples++;
@@ -168,7 +178,7 @@ index f56ab27..c3c19cc 100644
          mAmbientLightRingBuffer.push(time, lux);
          // Remember this sample value.
          mLastObservedLux = lux;
-@@ -827,6 +903,10 @@ public class AutomaticBrightnessController {
+@@ -827,6 +913,10 @@ public class AutomaticBrightnessController {
                      mAmbientBrightnessThresholdsIdle.getBrighteningThreshold(lux);
              mAmbientDarkeningThreshold =
                      mAmbientBrightnessThresholdsIdle.getDarkeningThreshold(lux);
@@ -179,7 +189,7 @@ index f56ab27..c3c19cc 100644
          } else {
              mAmbientBrighteningThreshold =
                      mAmbientBrightnessThresholds.getBrighteningThreshold(lux);
-@@ -917,6 +997,22 @@ public class AutomaticBrightnessController {
+@@ -917,6 +1007,22 @@ public class AutomaticBrightnessController {
                  ? mBrighteningLightDebounceConfigIdle : mBrighteningLightDebounceConfig);
      }
  
@@ -202,7 +212,7 @@ index f56ab27..c3c19cc 100644
      private long nextAmbientLightDarkeningTransition(long time) {
          final int N = mAmbientLightRingBuffer.size();
          long earliestValidTime = time;
-@@ -932,10 +1028,14 @@ public class AutomaticBrightnessController {
+@@ -932,10 +1038,14 @@ public class AutomaticBrightnessController {
  
      private void updateAmbientLux() {
          long time = mClock.getSensorEventScaleTime();
@@ -218,7 +228,7 @@ index f56ab27..c3c19cc 100644
      private void updateAmbientLux(long time) {
          // If the light sensor was just turned on then immediately update our initial
          // estimate of the current ambient light level.
-@@ -952,14 +1052,28 @@ public class AutomaticBrightnessController {
+@@ -952,14 +1062,28 @@ public class AutomaticBrightnessController {
                          timeWhenSensorWarmedUp);
                  return;
              }
@@ -249,7 +259,31 @@ index f56ab27..c3c19cc 100644
          }
  
          long nextBrightenTransition = nextAmbientLightBrighteningTransition(time);
-@@ -1712,6 +1826,508 @@ public class AutomaticBrightnessController {
+@@ -1664,6 +1788,23 @@ public class AutomaticBrightnessController {
+             return mCount;
+         }
+ 
++        public float getMaxLux(long now, long horizon) {
++            if (mCount == 0) {
++                return -1f;
++            }
++            // Like getWeights(), the sample in effect at the horizon start counts too
++            final long horizonStartTime = now - horizon;
++            int start = 0;
++            while (start < mCount - 1 && getTime(start + 1) <= horizonStartTime) {
++                start++;
++            }
++            float maxLux = getLux(start);
++            for (int i = start + 1; i < mCount; i++) {
++                maxLux = Math.max(maxLux, getLux(i));
++            }
++            return maxLux;
++        }
++
+         public void clear() {
+             mStart = 0;
+             mEnd = 0;
+@@ -1712,6 +1853,546 @@ public class AutomaticBrightnessController {
          }
      }
  
@@ -300,7 +334,10 @@ index f56ab27..c3c19cc 100644
 +        private InputEventReceiver mInputReceiver;
 +        private int mPointersInArea;
 +        private boolean mTouchingInArea;
-+        private long mLastTouchInAreaTime = -MIUI_TOUCH_EVENT_DEBOUNCE_MS;
++        private long mLastTouchInAreaTime = -MIUI_GAME_TOUCH_DROP_MS;
++        private final ContentObserver mGameObserver;
++        private boolean mGameActive;
++        private long mEnterGameTime;
 +        private final DisplayManager.DisplayListener mDisplayListener =
 +                new DisplayManager.DisplayListener() {
 +                    @Override
@@ -329,6 +366,12 @@ index f56ab27..c3c19cc 100644
 +                        mAssistRingBuffer.prune(time - MIUI_RING_BUFFER_HORIZON_MS);
 +                        updateAssistAmbientLux(time);
 +                    }
++                }
++            };
++            mGameObserver = new ContentObserver(mPolicyHandler) {
++                @Override
++                public void onChange(boolean selfChange) {
++                    updateGameActive();
 +                }
 +            };
 +            mAssistRingBuffer = new AmbientLightRingBuffer(mNormalLightSensorRate,
@@ -384,6 +427,10 @@ index f56ab27..c3c19cc 100644
 +                    mCameraManager = null;
 +                }
 +                setTouchTrackingEnabled(true);
++                mContext.getContentResolver().registerContentObserver(
++                        Settings.Secure.getUriFor(MIUI_GAMING_MODE_ACTIVE), false,
++                        mGameObserver, UserHandle.USER_ALL);
++                updateGameActive();
 +            } else if (!enable && mEnabled) {
 +                mEnabled = false;
 +                mAssistLuxValid = false;
@@ -400,6 +447,7 @@ index f56ab27..c3c19cc 100644
 +                    mCameraManager = null;
 +                }
 +                setTouchTrackingEnabled(false);
++                mContext.getContentResolver().unregisterContentObserver(mGameObserver);
 +            }
 +        }
 +
@@ -645,6 +693,28 @@ index f56ab27..c3c19cc 100644
 +                    < MIUI_TOUCH_EVENT_DEBOUNCE_MS;
 +        }
 +
++        // AutomaticBrightnessControllerImpl.dropDecreaseLuxIfNeeded
++        boolean dropDecreaseLuxInGame() {
++            if (!mGameActive) {
++                return false;
++            }
++            final long now = mClock.uptimeMillis();
++            return now - mEnterGameTime <= MIUI_GAME_ENTER_DROP_MS
++                    || now - mLastTouchInAreaTime <= MIUI_GAME_TOUCH_DROP_MS;
++        }
++
++        private void updateGameActive() {
++            final boolean active = Settings.Secure.getIntForUser(mContext.getContentResolver(),
++                    MIUI_GAMING_MODE_ACTIVE, 0, UserHandle.USER_CURRENT) != 0;
++            if (active && !mGameActive) {
++                mEnterGameTime = mClock.uptimeMillis();
++            }
++            if (active != mGameActive) {
++                Slog.i(TAG, "MiuiAmbientPolicy: game scene " + (active ? "on" : "off"));
++            }
++            mGameActive = active;
++        }
++
 +        private void setTouchTrackingEnabled(boolean enable) {
 +            if (enable && mInputMonitor == null) {
 +                try {
@@ -752,6 +822,8 @@ index f56ab27..c3c19cc 100644
 +            pw.println("    mAssistRingBuffer=" + mAssistRingBuffer);
 +            pw.println("    mTorchOn=" + mTorchOn + ", mTouchCoverRect=" + mTouchCoverRect
 +                    + ", isTouchCoverProtectionActive=" + isTouchCoverProtectionActive());
++            pw.println("    mGameActive=" + mGameActive + ", dropDecreaseLuxInGame="
++                    + dropDecreaseLuxInGame());
 +        }
 +    }
 +
