@@ -1,0 +1,93 @@
+From 6f5930fe091012b81b18eef2b158a5506e36a0f7 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Tue, 3 Nov 2026 09:05:20 +0700
+Subject: [PATCH] graph: Load the SIA ACDB on units with SIA smart amps
+
+Xiaomi onyx (POCO F7 / Redmi Turbo 4 Pro) ships with either Awinic
+aw882xx or SIA sia91xx smart amps, and Xiaomi tunes a separate ACDB
+for each. The amp driver that probes writes its name to
+/sys/kernel/smartpa/smartpa_type, and Xiaomi's libagm loads the ACDB
+from a sia91xx/ subdirectory when it reads sia91xx there.
+
+Do the same: try <acdb path>/<card>/sia91xx first on SIA units and
+fall back to the usual directories when it is missing or empty. Other
+devices have no such node and are unchanged.
+---
+ service/src/graph.c | 43 ++++++++++++++++++++++++++++++++++++++-----
+ 1 file changed, 38 insertions(+), 5 deletions(-)
+
+diff --git a/service/src/graph.c b/service/src/graph.c
+index 3f3d746..b76f509 100644
+--- a/service/src/graph.c
++++ b/service/src/graph.c
+@@ -93,6 +93,10 @@
+ #define FILE_PATH_EXTN_MAX_SIZE 80
+ #define ACDB_PATH_MAX_LENGTH 50
+ 
++/* Xiaomi kernels report the smart amp that probed; units with SIA amps need their own ACDB. */
++#define SMARTPA_TYPE_PATH "/sys/kernel/smartpa/smartpa_type"
++#define SMARTPA_SIA "sia91xx"
++
+ #define TAGGED_MOD_SIZE_BYTES 1024
+ 
+ enum {
+@@ -129,6 +133,22 @@ typedef struct module_info_link_list {
+ static char acdb_path[ACDB_PATH_MAX_LENGTH];
+ static void print_graph_alias(const struct agm_meta_data_gsl *meta_data_kv);
+ 
++static bool is_sia_smartpa(void)
++{
++    char type[32] = {0};
++    FILE *fp = fopen(SMARTPA_TYPE_PATH, "r");
++
++    if (fp == NULL)
++        return false;
++    if (fgets(type, sizeof(type), fp) == NULL)
++        type[0] = '\0';
++    fclose(fp);
++    type[strcspn(type, "\n")] = '\0';
++    AGM_LOGI("smartpa type: %s\n", type);
++
++    return strcmp(type, SMARTPA_SIA) == 0;
++}
++
+ static int get_acdb_files_from_directory(const char* acdb_files_path,
+                                          struct gsl_acdb_data_files *data_files)
+ {
+@@ -341,15 +361,28 @@ int graph_init()
+     acdb_files.num_files = 0;
+ 
+     snd_card_found = get_file_path_extn(file_path_extn, file_path_extn_wo_variant);
+-    if (snd_card_found) {
+-        snprintf(acdb_path, ACDB_PATH_MAX_LENGTH, "%s%s", ACDB_PATH, file_path_extn);
+-    } else {
++    if (!snd_card_found) {
+         ret = -ENOENT;
+         goto err;
+     }
+-    AGM_LOGI("acdb file path: %s\n", acdb_path);
+ 
+-    ret = get_acdb_files_from_directory(acdb_path, &acdb_files);
++    ret = -ENOENT;
++    if (is_sia_smartpa()) {
++        snprintf(acdb_path, ACDB_PATH_MAX_LENGTH, "%s%s/%s", ACDB_PATH, file_path_extn,
++                SMARTPA_SIA);
++        AGM_LOGI("acdb file path: %s\n", acdb_path);
++        ret = get_acdb_files_from_directory(acdb_path, &acdb_files);
++        if (!ret && acdb_files.num_files == 0)
++            ret = -ENOENT;
++        if (ret)
++            acdb_files.num_files = 0;
++    }
++
++    if (ret) {
++        snprintf(acdb_path, ACDB_PATH_MAX_LENGTH, "%s%s", ACDB_PATH, file_path_extn);
++        AGM_LOGI("acdb file path: %s\n", acdb_path);
++        ret = get_acdb_files_from_directory(acdb_path, &acdb_files);
++    }
+     if (ret) {
+         /* if acdb_path is not found, try without variant */
+         snprintf(acdb_path, ACDB_PATH_MAX_LENGTH, "%s%s", ACDB_PATH,
+-- 
+2.47.3
+

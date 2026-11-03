@@ -116,8 +116,11 @@ PRODUCT_COPY_FILES += \
 # The source AGM loads the ACDB from /vendor/etc/acdbdata/<sound card>, the stock one from
 # /odm/etc/acdbdata/Fluence (sia91xx/ for SIA amps; Awinic units use the base one). Without an ACDB
 # AGM fails to init, audiohalservice aborts in a loop and system_server never gets past PMS ready.
+# Units with SIA amps get theirs from the sia91xx/ subdirectory, picked by the AGM patch in
+# patches/hardware_qcom-caf_sm8750_audio_agm from /sys/kernel/smartpa/smartpa_type like stock.
 PRODUCT_COPY_FILES += \
-    $(XIAOMI_ODM_ETC)/acdbdata/Fluence/Fluence_acdb_cal.acdb:$(TARGET_COPY_OUT_VENDOR)/etc/acdbdata/tuna_mtp/Fluence_acdb_cal.acdb
+    $(XIAOMI_ODM_ETC)/acdbdata/Fluence/Fluence_acdb_cal.acdb:$(TARGET_COPY_OUT_VENDOR)/etc/acdbdata/tuna_mtp/Fluence_acdb_cal.acdb \
+    $(XIAOMI_ODM_ETC)/acdbdata/Fluence/sia91xx/Fluence_acdb_cal_sia.acdb:$(TARGET_COPY_OUT_VENDOR)/etc/acdbdata/tuna_mtp/sia91xx/Fluence_acdb_cal_sia.acdb
 
 PRODUCT_COPY_FILES += \
     frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
