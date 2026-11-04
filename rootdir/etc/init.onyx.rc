@@ -297,11 +297,3 @@ service vendor.audio-hal-aidl /vendor/bin/hw/audiohalservice.qti
     writepid /dev/cpuset/foreground/tasks /dev/stune/foreground/tasks
     socket audio_us_socket_0 seqpacket 0666 system system
     onrestart restart audioserver
-
-# Wet touch / water rejection control
-on property:persist.sys.touch.waterproof=true
-    setprop persist.vendor.hostprocess.waterproof true
-
-on property:persist.sys.touch.waterproof=false
-    setprop persist.vendor.hostprocess.waterproof false
-
