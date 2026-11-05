@@ -315,3 +315,12 @@ service vendor.audio-hal-aidl /vendor/bin/hw/audiohalservice.qti
     writepid /dev/cpuset/foreground/tasks /dev/stune/foreground/tasks
     socket audio_us_socket_0 seqpacket 0666 system system
     onrestart restart audioserver
+
+# Wet touch rejection (ZeroEngine). The THP algorithm reads this with a bool parser that knows only
+# "true" and "false", and the touchfeature HAL writes "0" or "1", so only this can turn it off.
+# The algorithm reads it when it starts, so off applies after a restart.
+on property:persist.sys.touch.waterproof=true
+    setprop persist.vendor.hostprocess.waterproof true
+
+on property:persist.sys.touch.waterproof=false
+    setprop persist.vendor.hostprocess.waterproof false
