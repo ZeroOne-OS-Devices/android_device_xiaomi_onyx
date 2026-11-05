@@ -12,6 +12,7 @@ $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
 
 # Inherit from onyx device
 $(call inherit-product, device/xiaomi/onyx/device.mk)
+$(call inherit-product, device/xiaomi/onyx/lineage/lineage.mk)
 
 # Boot animation
 TARGET_SCREEN_HEIGHT := 2772

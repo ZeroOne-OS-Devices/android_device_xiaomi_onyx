@@ -265,13 +265,6 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/fstab.qcom:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.qcom
 
-# IR
-PRODUCT_PACKAGES += \
-    android.hardware.ir-service.lineage
-
-PRODUCT_COPY_FILES += \
-    frameworks/native/data/etc/android.hardware.consumerir.xml:$(TARGET_COPY_OUT_ODM)/etc/permissions/android.hardware.consumerir.xml
-
 # Keylayout
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/keylayout/uinput-xiaomi.kl:$(TARGET_COPY_OUT_ODM)/usr/keylayout/uinput-xiaomi.kl
@@ -300,19 +293,9 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     android.hardware.light-service.onyx
 
-# Lineage Health
+# Charging
 PRODUCT_PACKAGES += \
-    BypassCharging \
-    vendor.lineage.health-service.default
-
-# MCA smart_chg endurance_pro: 65553 = enable | endurance_pro (BIT4) | soc_limit 1 (BIT16), which stops
-# battery charging at any level while the charger keeps powering the device; 16 = endurance_pro off.
-# smart_night stops only at a fixed 80%. smart_chg reads back a feature mask, not the written value,
-# so LineageSDKOverlayOnyx sets config_chargingControlToggleSetAlways.
-$(call soong_config_set,lineage_health,charging_control_charging_path,/sys/class/xm_power/charger/smart_charge/smart_chg)
-$(call soong_config_set,lineage_health,charging_control_charging_enabled,16)
-$(call soong_config_set,lineage_health,charging_control_charging_disabled,65553)
-$(call soong_config_set_bool,lineage_health,charging_control_supports_bypass,false)
+    BypassCharging
 
 # Media
 PRODUCT_COPY_FILES += \
@@ -363,9 +346,6 @@ PRODUCT_PACKAGES += \
     FrameworkOverlayOnyx \
     FrameworkOverlayOnyxCN \
     FrameworkOverlayOnyxGL \
-    LineageSDKOverlayOnyx \
-    LineageSDKOverlayOnyxCN \
-    LineageSettingsOverlayOnyx \
     NfcOverlayOnyx \
     SettingsOverlayOnyx \
     SettingsProviderOverlayOnyx \
@@ -390,13 +370,11 @@ PRODUCT_PACKAGES += \
     vendor_firmware_mnt_mountpoint \
     vendor_modem_firmware_mountpoint
 
-# Power
+# Power (the power HAL itself is in lineage/lineage.mk)
 PRODUCT_PACKAGES += \
-    android.hardware.power-service.lineage-libperfmgr \
     libqti-perfd-client
 
 PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/configs/power/powerhint.json:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.json \
     $(LOCAL_PATH)/configs/task_profiles.json:$(TARGET_COPY_OUT_VENDOR)/etc/task_profiles.json
 
 # Seccomp
@@ -413,10 +391,6 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     vendor.qti.qspa-service \
     qspa_vendor.rc
-
-# Parts
-PRODUCT_PACKAGES += \
-    XiaomiParts
 
 # Sensors
 PRODUCT_PACKAGES += \
@@ -440,10 +414,6 @@ PRODUCT_COPY_FILES += \
 # Soong namespaces
 PRODUCT_SOONG_NAMESPACES += \
     $(LOCAL_PATH) \
-    hardware/google/interfaces \
-    hardware/google/pixel/pixelstats \
-    hardware/google/pixel/power-libperfmgr \
-    hardware/lineage/interfaces/power-libperfmgr \
     hardware/qcom-caf/common/libqti-perfd-client \
     hardware/xiaomi
 
@@ -493,9 +463,6 @@ PRODUCT_COPY_FILES += \
 # The stock touchfeature service needs the AIDL from interfaces/touchfeature,
 # so drop the incompatible one from hardware/xiaomi.
 $(call soong_config_set_bool,xiaomi,disable_touchfeature_aidl,true)
-
-PRODUCT_PACKAGES += \
-    vendor.lineage.touch-service.onyx
 
 # Update engine
 PRODUCT_PACKAGES += \
