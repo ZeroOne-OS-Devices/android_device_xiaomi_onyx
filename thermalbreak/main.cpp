@@ -309,6 +309,19 @@ static void watchTouch(Booster* booster) {
             continue;
         }
 
+        if (ret > 0 && (pfd.revents & (POLLERR | POLLHUP | POLLNVAL))) {
+            // The node is gone (the touch driver registered its input device again). poll would
+            // return at once from now on, so drop the boost and look for the touchscreen again.
+            LOG(WARNING) << "Lost the touchscreen node, opening it again";
+            if (active) {
+                active = false;
+                booster->setTouch(false);
+            }
+            fd.reset();
+            while ((fd = openTouchscreen()) < 0) std::this_thread::sleep_for(5s);
+            continue;
+        }
+
         if (ret > 0) {
             bool any = false;
             while (TEMP_FAILURE_RETRY(read(fd, events, sizeof(events))) > 0) any = true;
