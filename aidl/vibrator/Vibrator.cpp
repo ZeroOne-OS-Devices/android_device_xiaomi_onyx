@@ -68,6 +68,13 @@ static const char* const kHapticsDevices[] = {"si_haptic", "awinic_haptic", "aw8
 static constexpr int16_t kWaveTick = 3;
 static constexpr int16_t kWaveHeavy = 5;
 
+// A CLICK primitive at this scale or above plays at full gain. Apps send taps as CLICK at
+// 0.6..0.7, which the framework's HIGH touch intensity only lifts to 0.73..0.82 (driver gain
+// ~102..110 of 128), while HyperOS plays every UI tap at full amplitude. Side by side on the
+// phone, the full-gain click was clearly better. Lighter clicks, and the LOW_TICK and LIGHT_TICK
+// textures of sliders and recents scrolling, keep their scale.
+static constexpr float kFullGainClickScale = 0.5f;
+
 // Lengths of RAM waveforms 0..9, rounded up.
 static constexpr int32_t kWaveLengthMs[] = {15, 19, 18, 16, 16, 18, 13, 13, 20, 18};
 
@@ -438,8 +445,11 @@ void Vibrator::composeThread(uint64_t generation, std::vector<CompositeEffect> c
         if (e.delayMs > 0 && !waitFor(generation, e.delayMs)) break;
 
         bool cancelled = false;
+        float primitiveScale = e.scale;
+        if (e.primitive == CompositePrimitive::CLICK && primitiveScale >= kFullGainClickScale)
+            primitiveScale = 1.0f;
         for (const auto& step : primitiveSteps(e.primitive)) {
-            float scale = e.scale * step.gain;
+            float scale = primitiveScale * step.gain;
             if (scale > 0.0f &&
                 playWave(generation, step.waveId, magnitudeForScale(scale), nullptr) == -ECANCELED) {
                 cancelled = true;
