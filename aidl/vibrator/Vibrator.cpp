@@ -59,10 +59,12 @@ static const char* const kHapticsDevices[] = {"si_haptic", "awinic_haptic", "aw8
 //   3 THUD, 4 POP   15.8 ms  147..156 Hz (the same waveform)
 //   5 HEAVY_CLICK   17.5 ms  144..298 Hz, kick and brake
 //   7               12.3 ms  230..284 Hz
-// Ticks (the TICK and POP effects, LOW_TICK, LIGHT_TICK and the ramps) play waveform 3, the
-// closest to resonance; waveform 2 below it felt weaker, and waveform 7 above it too weak for
-// the light ticks of recents scrolling. Primitives leave the lightness to the scale.
-static constexpr int16_t kWaveClick = 0;
+// Clicks and ticks (the CLICK, TICK and POP effects, the CLICK, LOW_TICK and LIGHT_TICK
+// primitives and the ramps) play waveform 3, the closest to resonance. HyperOS plays it for an
+// ordinary tap too (sys.haptic.tap.normal=3 in odm/etc/build.prop), and next to waveform 0 at
+// the same gain it is the deeper, fuller click. Waveform 2 below it felt weaker, and waveform 7
+// above it too weak for the light ticks of recents scrolling. Primitives leave the lightness to
+// the scale.
 static constexpr int16_t kWaveTick = 3;
 static constexpr int16_t kWaveHeavy = 5;
 
@@ -71,7 +73,7 @@ static constexpr int32_t kWaveLengthMs[] = {15, 19, 18, 16, 16, 18, 13, 13, 20, 
 
 static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive) {
     static const std::vector<WaveStep> kNone;
-    static const std::vector<WaveStep> kClick = {{kWaveClick, 1.0f, 15}};
+    static const std::vector<WaveStep> kClick = {{kWaveTick, 1.0f, 18}};
     static const std::vector<WaveStep> kThud = {{kWaveHeavy, 1.0f, 18}, {kWaveTick, 0.5f, 18}};
     // The ramps are trains of the resonant tick with a rising or falling gain.
     static const std::vector<WaveStep> kSpin = {
@@ -115,13 +117,14 @@ static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive)
     }
 }
 
-// The effects are waveforms 0..5 in Effect order, except TICK and POP, which play the tick
-// waveform, and THUD, which plays the heavy click (chosen by feel: Gboard plays THUD for every
-// key).
+// The effects are waveforms 0..5 in Effect order, except CLICK, TICK and POP, which play the
+// tick waveform, and THUD, which plays the heavy click (chosen by feel: Gboard plays THUD for
+// every key).
 static int16_t effectWave(Effect effect) {
     switch (effect) {
         case Effect::THUD:
             return kWaveHeavy;
+        case Effect::CLICK:
         case Effect::TICK:
         case Effect::POP:
             return kWaveTick;
