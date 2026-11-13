@@ -101,6 +101,12 @@
     <!-- Wifi driver Automatic channel selection (ACS) for softap to include DFS channels -->
     <bool name="config_wifiSoftapAcsIncludeDfs">true</bool>
 
+    <!-- Initial PNO scan intervals (screen off, disconnected), twice the AOSP 20 s / 60 s.
+         The interval still backs off by config_wifiPnoScanIntervalMultiplier after
+         config_wifiPnoScanIterations scans. -->
+    <integer name="config_wifiMovingPnoScanIntervalMillis">40000</integer>
+    <integer name="config_wifiStationaryPnoScanIntervalMillis">120000</integer>
+
     <!-- Interval Multiplier for PNO scan. After not finding any networks for
          config_wifiPnoScanIterations, PNO will multiply the scan interval by the value
          configured.-->
