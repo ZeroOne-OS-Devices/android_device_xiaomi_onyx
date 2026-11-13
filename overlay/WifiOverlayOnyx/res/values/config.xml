@@ -54,6 +54,10 @@
     <!-- Wifi driver supports IEEE80211AX single user beamformee for softap -->
     <bool name="config_wifiSoftapHeSuBeamformeeSupported">true</bool>
 
+    <!-- Wifi driver supports IEEE80211AX multiple user beamformer for softap. qcacld ANDs this
+         with the firmware HE caps (lim_update_usr_he_cap), so it never claims more than the chip has. -->
+    <bool name="config_wifiSoftapHeMuBeamformerSupported">true</bool>
+
     <!-- Wifi driver supports 6GHz band for softap when chip support 6GHz -->
     <bool name="config_wifiSoftap6ghzSupported">true</bool>
 
