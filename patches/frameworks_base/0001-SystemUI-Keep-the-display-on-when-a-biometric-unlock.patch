@@ -1,0 +1,75 @@
+From 9105f579a43535ce665ed5cd7292ac00c860fc0c Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Mon, 19 Oct 2026 21:53:40 +0000
+Subject: [PATCH] SystemUI: Keep the display on when a biometric unlock ends a
+ pulse
+
+With always-on display off, a screen-off UDFPS unlock starts from a
+DOZE_PULSING_WITHOUT_UI pulse. BiometricUnlockController notifies its
+listeners (dozing=false) before it calls PowerManager.wakeUp(), so the
+pulse ends while wakefulness is still asleep, DozeMachine goes back to
+DOZE and DozeScreenState turns the display off. PowerManager turns it on
+again right after, and that off/on cycle costs about 500 ms ("Screen on
+took 530 ms") before the unlocked screen shows.
+
+Treat a pulse that ends because of a biometric wake and unlock like one
+that ends while waking up, and finish dozing without touching the
+display state.
+---
+ .../SystemUI/src/com/android/systemui/doze/DozeHost.java  | 8 ++++++++
+ .../src/com/android/systemui/doze/DozeMachine.java        | 6 +++++-
+ .../android/systemui/statusbar/phone/DozeServiceHost.java | 5 +++++
+ 3 files changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeHost.java b/packages/SystemUI/src/com/android/systemui/doze/DozeHost.java
+index 42ceb15f436d4..9bd92ee5e5c03 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeHost.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeHost.java
+@@ -49,6 +49,14 @@ public interface DozeHost {
+      */
+     void setPulsePending(boolean isPulsePending);
+ 
++    /**
++     * Whether a successful biometric authentication is waking the device up and unlocking it.
++     * This is already true before PowerManager starts waking up.
++     */
++    default boolean isWakeAndUnlocking() {
++        return false;
++    }
++
+     /**
+      * Makes a current pulse last for twice as long.
+      * @param reason why we're extending it.
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeMachine.java b/packages/SystemUI/src/com/android/systemui/doze/DozeMachine.java
+index 7cd141813c5e0..d9a3eff47541e 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeMachine.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeMachine.java
+@@ -454,7 +454,11 @@ private void resolveIntermediateState(State state) {
+                         MinModeManagerUtilsKt.isMinModeAvailable(mMinModeManager.get())) {
+                     nextState = State.DOZE_AOD_MINMODE;
+                 } else if (state != State.INITIALIZED && (wakefulness == WAKEFULNESS_AWAKE
+-                        || wakefulness == WAKEFULNESS_WAKING)) {
++                        || wakefulness == WAKEFULNESS_WAKING
++                        || mDozeHost.isWakeAndUnlocking())) {
++                    // A biometric wake and unlock ends the pulse before PowerManager starts
++                    // waking up. Going back to DOZE then would turn the display off (without
++                    // AOD) just before it is turned on again.
+                     nextState = State.FINISH;
+                 } else if (mDockManager.isDocked()) {
+                     nextState = mDockManager.isHidden() ? State.DOZE : State.DOZE_AOD_DOCKED;
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
+index 6764dc82a267e..a6d72b1064747 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
+@@ -408,6 +408,11 @@ public boolean isPulsingBlocked() {
+                 == BiometricUnlockController.MODE_WAKE_AND_DISMISS;
+     }
+ 
++    @Override
++    public boolean isWakeAndUnlocking() {
++        return mBiometricUnlockControllerLazy.get().isWakeAndUnlock();
++    }
++
+     @Override
+     public boolean isProvisioned() {
+         return mDeviceProvisionedController.isDeviceProvisioned()
