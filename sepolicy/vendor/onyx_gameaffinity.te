@@ -1,0 +1,20 @@
+type onyx_gameaffinity, domain;
+type onyx_gameaffinity_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(onyx_gameaffinity)
+
+# CPU capacities
+r_dir_file(onyx_gameaffinity, sysfs_devices_system_cpu)
+
+# The threads of the app in front (/dev/cpuset/top-app/tasks)
+allow onyx_gameaffinity cgroup:dir search;
+allow onyx_gameaffinity cgroup:file r_file_perms;
+
+# Read and widen the CPU affinity of app threads. App threads carry per-user MLS categories,
+# so setsched on them needs mlstrustedsubject, as for the power HAL's ADPF (hal_power_default.te).
+typeattribute onyx_gameaffinity mlstrustedsubject;
+allow onyx_gameaffinity appdomain:process { getsched setsched };
+allow onyx_gameaffinity self:capability sys_nice;
+
+# system_server keeps some threads in the top-app cpuset too; those are not ours to move
+dontaudit onyx_gameaffinity domain:process { getsched setsched };

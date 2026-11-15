@@ -97,6 +97,9 @@
 # LED
 /vendor/bin/hw/android\.hardware\.light-service\.onyx u:object_r:hal_light_default_exec:s0
 
+# Game thread affinity
+/vendor/bin/onyx-gameaffinity u:object_r:onyx_gameaffinity_exec:s0
+
 # Thermal break
 /vendor/bin/onyx-thermalbreak u:object_r:onyx_thermalbreak_exec:s0
 

@@ -488,6 +488,10 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.software.verified_boot.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.verified_boot.xml
 
+# Game thread affinity
+PRODUCT_PACKAGES += \
+    onyx-gameaffinity
+
 # Thermal break
 PRODUCT_PACKAGES += \
     onyx-thermalbreak

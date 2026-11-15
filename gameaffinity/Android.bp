@@ -1,0 +1,16 @@
+//
+// SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+// SPDX-License-Identifier: Apache-2.0
+//
+
+cc_binary {
+    name: "onyx-gameaffinity",
+    vendor: true,
+    init_rc: ["onyx-gameaffinity.rc"],
+    srcs: ["main.cpp"],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+    shared_libs: ["liblog"],
+}
