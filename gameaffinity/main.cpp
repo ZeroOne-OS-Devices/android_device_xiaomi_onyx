@@ -20,7 +20,8 @@
  * bound to anything wider are left as they are. A thread the app binds back to the prime core
  * right after each widening is left to it after a few tries, so the two never fight over it; one
  * that keeps the wider mask for a while and is bound back later (a game does that at each scene
- * load) is widened again.
+ * load) is widened again. When scans keep finding nothing to widen, they slow down until the set
+ * of threads in front changes.
  */
 
 #define LOG_TAG "onyx-gameaffinity"
@@ -36,11 +37,18 @@
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 using namespace std::chrono_literals;
 
 static constexpr char kTopAppTasks[] = "/dev/cpuset/top-app/tasks";
 static constexpr auto kScanPeriod = 2s;
+// After this many scans in a row that widened nothing, scan at kIdleScanPeriod instead
+static constexpr int kIdleScans = 5;
+static constexpr auto kIdleScanPeriod = 10s;
+// This many threads in front that the last scan did not see (an app or a game scene starting)
+// bring the scans back to kScanPeriod
+static constexpr size_t kNewThreadsForFastScan = 8;
 // How many times in a row one thread is bound back to the prime core right after a widening
 // (or cannot be widened at all) before it is left as the app wants it
 static constexpr int kMaxReverts = 3;
@@ -109,16 +117,19 @@ int main() {
     // Threads bound to the prime core only that we widened or tried to; dropped once the thread
     // is gone from the top-app cpuset
     std::unordered_map<pid_t, Thread> threads;
-    std::unordered_set<pid_t> seen;
+    std::unordered_set<pid_t> seen, lastSeen;
+    int idleScans = 0;
     while (true) {
-        std::this_thread::sleep_for(kScanPeriod);
+        std::this_thread::sleep_for(idleScans >= kIdleScans ? kIdleScanPeriod : kScanPeriod);
         FILE* tasks = fopen(kTopAppTasks, "re");
         if (!tasks) continue;
         seen.clear();
+        size_t newThreads = 0;
         int moved = 0;
         pid_t tid;
         while (fscanf(tasks, "%d", &tid) == 1) {
             if (!seen.insert(tid).second) continue;
+            if (!lastSeen.count(tid)) newThreads++;
             cpu_set_t mask;
             CPU_ZERO(&mask);
             if (sched_getaffinity(tid, sizeof(mask), &mask) != 0) continue;
@@ -150,6 +161,14 @@ int main() {
         for (auto it = threads.begin(); it != threads.end();) {
             it = seen.count(it->first) ? std::next(it) : threads.erase(it);
         }
-        if (moved > 0) ALOGI("Moved %d threads from the prime core to all big cores", moved);
+        if (moved > 0) {
+            ALOGI("Moved %d threads from the prime core to all big cores", moved);
+            idleScans = 0;
+        } else if (newThreads >= kNewThreadsForFastScan) {
+            idleScans = 0;
+        } else if (idleScans < kIdleScans) {
+            idleScans++;
+        }
+        std::swap(seen, lastSeen);
     }
 }
