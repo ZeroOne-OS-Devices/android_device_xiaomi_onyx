@@ -531,9 +531,6 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
     frameworks/native/data/etc/android.hardware.wifi.aware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.aware.xml
 
-PRODUCT_COPY_FILES += \
-    device/xiaomi/onyx/init.termux_fix.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.termux_fix.rc
-
 # Game engine (replaces GameSpace)
 $(call inherit-product-if-exists, packages/apps/ZeroEngine/zeroengine.mk)
 
