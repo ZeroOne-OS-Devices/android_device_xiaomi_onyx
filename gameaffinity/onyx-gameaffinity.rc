@@ -3,3 +3,4 @@ service vendor.gameaffinity /vendor/bin/onyx-gameaffinity
     user system
     group system
     capabilities SYS_NICE
+    task_profiles ServiceCapacityLow
