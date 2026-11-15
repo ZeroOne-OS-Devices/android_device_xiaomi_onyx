@@ -162,16 +162,6 @@
             "ResetOnInit": true
         },
         {
-            "Name": "sysKernelMsmPerformanceParametersCpuMinFreq",
-            "Path": "/sys/kernel/msm_performance/parameters/cpu_min_freq",
-            "Values": [
-                "0:2016000 1:2016000 2:3014400 3:3014400 4:3014400 5:2803200 6:2803200 7:3206400",
-                "0:0 1:0 2:0 3:0 4:0 5:0 6:0 7:0"
-            ],
-            "DefaultIndex": 1,
-            "ResetOnInit": true
-        },
-        {
             "Name": "sysDevicesSystemCpuBusDcvsLlcc240b7400QcomBwmonLlccMinFreq",
             "Path": "/sys/devices/system/cpu/bus_dcvs/LLCC/240b7400.qcom,bwmon-llcc/min_freq",
             "Values": [
@@ -410,12 +400,6 @@
             "PowerHint": "LAUNCH",
             "Node": "procSysWaltSchedBoost",
             "Value": "1",
-            "Duration": 2000
-        },
-        {
-            "PowerHint": "LAUNCH",
-            "Node": "sysKernelMsmPerformanceParametersCpuMinFreq",
-            "Value": "0:2016000 1:2016000 2:3014400 3:3014400 4:3014400 5:2803200 6:2803200 7:3206400",
             "Duration": 2000
         },
         {
