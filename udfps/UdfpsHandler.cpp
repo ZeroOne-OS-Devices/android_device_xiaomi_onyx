@@ -39,8 +39,14 @@ namespace {
 static std::shared_ptr<disp_event_resp> parseDispEvent(int fd) {
     disp_event header;
     ssize_t headerSize = read(fd, &header, sizeof(header));
-    if (headerSize < sizeof(header)) {
+    // read() returns -1 on error; compared as unsigned with sizeof, that passed as a full header
+    if (headerSize < static_cast<ssize_t>(sizeof(header))) {
         LOG(ERROR) << "unexpected display event header size: " << headerSize;
+        return nullptr;
+    }
+    // A length below the header would make the copy below write past the allocation
+    if (header.length < sizeof(header)) {
+        LOG(ERROR) << "invalid display event length: " << header.length;
         return nullptr;
     }
 
@@ -129,6 +135,11 @@ class XiaomiOnyxUdfpsHandler : public UdfpsHandler {
 
                 if (response->base.type != MI_DISP_EVENT_FOD) {
                     LOG(ERROR) << "unexpected display event: " << response->base.type;
+                    continue;
+                }
+
+                if (response->base.length <= sizeof(response->base)) {
+                    LOG(ERROR) << "FOD event without data";
                     continue;
                 }
 
