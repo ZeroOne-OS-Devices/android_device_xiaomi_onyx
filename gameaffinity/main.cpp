@@ -17,8 +17,10 @@
  * Every couple of seconds, any app thread in front (the top-app cpuset) bound to the prime core
  * only is bound to all the cores above the little ones instead (cpu2-7), where the scheduler
  * keeps the heaviest thread on the prime core and moves the next ones to the gold cores. Threads
- * bound to anything wider are left as they are. A thread the app binds back again and again is
- * left to it after a few tries, so the two never fight over it.
+ * bound to anything wider are left as they are. A thread the app binds back to the prime core
+ * right after each widening is left to it after a few tries, so the two never fight over it; one
+ * that keeps the wider mask for a while and is bound back later (a game does that at each scene
+ * load) is widened again.
  */
 
 #define LOG_TAG "onyx-gameaffinity"
@@ -39,8 +41,9 @@ using namespace std::chrono_literals;
 
 static constexpr char kTopAppTasks[] = "/dev/cpuset/top-app/tasks";
 static constexpr auto kScanPeriod = 2s;
-// How many times one thread is widened before it is left as the app wants it
-static constexpr int kMaxWidenings = 3;
+// How many times in a row one thread is bound back to the prime core right after a widening
+// (or cannot be widened at all) before it is left as the app wants it
+static constexpr int kMaxReverts = 3;
 
 static int ReadCapacity(int cpu) {
     char path[64];
@@ -84,6 +87,17 @@ static bool OnPrimeOnly(const cpu_set_t& mask, const cpu_set_t& prime) {
     return CPU_COUNT(&outside) == 0;
 }
 
+namespace {
+
+struct Thread {
+    // We set the wide mask, and no scan has seen the thread keep it yet
+    bool justWidened = false;
+    // Times in a row the thread was back on the prime core at the scan after a widening
+    int reverts = 0;
+};
+
+}  // namespace
+
 int main() {
     cpu_set_t prime, big;
     if (!ReadTopology(&prime, &big)) {
@@ -92,8 +106,9 @@ int main() {
         for (;;) pause();
     }
 
-    // tid -> times widened; dropped once the thread is gone from the top-app cpuset
-    std::unordered_map<pid_t, int> widened;
+    // Threads bound to the prime core only that we widened or tried to; dropped once the thread
+    // is gone from the top-app cpuset
+    std::unordered_map<pid_t, Thread> threads;
     std::unordered_set<pid_t> seen;
     while (true) {
         std::this_thread::sleep_for(kScanPeriod);
@@ -103,23 +118,37 @@ int main() {
         int moved = 0;
         pid_t tid;
         while (fscanf(tasks, "%d", &tid) == 1) {
-            seen.insert(tid);
+            if (!seen.insert(tid).second) continue;
             cpu_set_t mask;
             CPU_ZERO(&mask);
             if (sched_getaffinity(tid, sizeof(mask), &mask) != 0) continue;
-            if (!OnPrimeOnly(mask, prime)) continue;
-            int& count = widened[tid];
-            if (count >= kMaxWidenings) continue;
-            // A failed try counts too, so a thread that cannot be moved is not tried forever
-            count++;
-            if (sched_setaffinity(tid, sizeof(big), &big) == 0) moved++;
-            if (count == kMaxWidenings) {
+            auto it = threads.find(tid);
+            if (!OnPrimeOnly(mask, prime)) {
+                // It kept a wider mask for a whole scan: a later bind back is a new one
+                if (it != threads.end()) threads.erase(it);
+                continue;
+            }
+            Thread& t = it != threads.end() ? it->second : threads[tid];
+            if (t.reverts >= kMaxReverts) continue;
+            // Back on the prime core before any scan saw it keep our mask: the app fights us
+            if (t.justWidened) t.reverts++;
+            t.justWidened = false;
+            if (t.reverts < kMaxReverts) {
+                if (sched_setaffinity(tid, sizeof(big), &big) == 0) {
+                    t.justWidened = true;
+                    moved++;
+                } else {
+                    // A thread that cannot be moved counts the same, so it is not tried forever
+                    t.reverts++;
+                }
+            }
+            if (t.reverts >= kMaxReverts) {
                 ALOGI("Thread %d keeps going back to the prime core, leaving it there", tid);
             }
         }
         fclose(tasks);
-        for (auto it = widened.begin(); it != widened.end();) {
-            it = seen.count(it->first) ? std::next(it) : widened.erase(it);
+        for (auto it = threads.begin(); it != threads.end();) {
+            it = seen.count(it->first) ? std::next(it) : threads.erase(it);
         }
         if (moved > 0) ALOGI("Moved %d threads from the prime core to all big cores", moved);
     }
