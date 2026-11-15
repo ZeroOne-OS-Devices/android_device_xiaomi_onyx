@@ -87,8 +87,9 @@ static bool OnPrimeOnly(const cpu_set_t& mask, const cpu_set_t& prime) {
 int main() {
     cpu_set_t prime, big;
     if (!ReadTopology(&prime, &big)) {
-        ALOGI("No cores to widen the prime cores to, exiting");
-        return 0;
+        // Exiting would make init start the service again every 5 s, for nothing
+        ALOGI("No cores to widen the prime cores to, idling");
+        for (;;) pause();
     }
 
     // tid -> times widened; dropped once the thread is gone from the top-app cpuset
