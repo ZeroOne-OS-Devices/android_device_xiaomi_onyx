@@ -10,6 +10,7 @@
 #include <android-base/logging.h>
 #include <android-base/unique_fd.h>
 
+#include <errno.h>
 #include <poll.h>
 #include <sys/ioctl.h>
 #include <fstream>
@@ -33,6 +34,7 @@
 #define TOUCH_DEV_PATH "/dev/xiaomi-touch"
 
 using ::aidl::android::hardware::biometrics::fingerprint::AcquiredInfo;
+using namespace std::chrono_literals;
 
 namespace {
 
@@ -78,6 +80,24 @@ struct disp_base displayBasePrimary = {
         .disp_id = MI_DISP_PRIMARY,
 };
 
+// Opens the display feature node and registers for FOD events on it
+static android::base::unique_fd openFodEvents() {
+    android::base::unique_fd fd(open(DISP_FEATURE_PATH, O_RDWR));
+    if (fd < 0) {
+        PLOG(ERROR) << "failed to open " << DISP_FEATURE_PATH;
+        return {};
+    }
+    struct disp_event_req displayEventRequest = {
+            .base = displayBasePrimary,
+            .type = MI_DISP_EVENT_FOD,
+    };
+    if (ioctl(fd.get(), MI_DISP_IOCTL_REGISTER_EVENT, &displayEventRequest) < 0) {
+        PLOG(ERROR) << "failed to register FOD event";
+        return {};
+    }
+    return fd;
+}
+
 common_data_t touchDataPrimary = {
         .touch_id = MI_DISP_PRIMARY,
         .cmd = SET_CUR_VALUE,
@@ -99,21 +119,8 @@ class XiaomiOnyxUdfpsHandler : public UdfpsHandler {
 
         // Thread to listen for fod ui changes
         std::thread([this]() {
-            android::base::unique_fd fd(open(DISP_FEATURE_PATH, O_RDWR));
-            if (fd < 0) {
-                LOG(ERROR) << "failed to open " << DISP_FEATURE_PATH << " , err: " << fd;
-                return;
-            }
-
-            // Register for FOD events
-            struct disp_event_req displayEventRequest = {
-                    .base = displayBasePrimary,
-                    .type = MI_DISP_EVENT_FOD,
-            };
-            if (ioctl(fd.get(), MI_DISP_IOCTL_REGISTER_EVENT, &displayEventRequest) < 0) {
-                LOG(ERROR) << "failed to register FOD event";
-                return;
-            }
+            android::base::unique_fd fd;
+            while ((fd = openFodEvents()) < 0) std::this_thread::sleep_for(5s);
 
             struct pollfd dispEventPoll = {
                     .fd = fd.get(),
@@ -124,7 +131,24 @@ class XiaomiOnyxUdfpsHandler : public UdfpsHandler {
             while (true) {
                 int rc = poll(&dispEventPoll, 1, -1);
                 if (rc < 0) {
-                    LOG(ERROR) << "failed to poll " << DISP_FEATURE_PATH << ", err: " << rc;
+                    if (errno != EINTR) {
+                        PLOG(ERROR) << "failed to poll " << DISP_FEATURE_PATH;
+                        std::this_thread::sleep_for(1s);
+                    }
+                    continue;
+                }
+
+                if (dispEventPoll.revents & (POLLERR | POLLHUP | POLLNVAL)) {
+                    // poll would return at once from now on and every read fail, so the loop
+                    // would spin. Open the node and register for FOD events again.
+                    LOG(WARNING) << "lost " << DISP_FEATURE_PATH << ", opening it again";
+                    fd.reset();
+                    while ((fd = openFodEvents()) < 0) std::this_thread::sleep_for(5s);
+                    dispEventPoll.fd = fd.get();
+                    continue;
+                }
+
+                if (!(dispEventPoll.revents & POLLIN)) {
                     continue;
                 }
 
