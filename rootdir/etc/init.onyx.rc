@@ -274,11 +274,6 @@ on property:sys.boot_completed=1
     # Enable PowerHAL hint processing
     setprop vendor.powerhal.init 1
 
-service loc_launcher /system/vendor/bin/loc_launcher
-    class late_start
-    user gps
-    group gps
-
 service qrtr-lookup /vendor/bin/qrtr-lookup
     class core
     user system
