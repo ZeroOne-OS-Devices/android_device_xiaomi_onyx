@@ -52,7 +52,7 @@ static constexpr char kBoardTempNode[] =
 static constexpr char kThermalDir[] = "/sys/devices/virtual/thermal";
 static constexpr char kSkinZoneType[] = "quiet_therm";
 // The thermal scenario ZeroEngine picks: 0 normal (everyday apps, and games on Balanced or Battery
-// saver), 18..20 game (games on Performance). Camera, video and navigation keep their own limits.
+// saver), 50 per-normal (Normal but not Normal), 18..20 game (games on Performance). Camera, video and navigation keep their own limits.
 static constexpr char kScenarioNode[] = "/sys/devices/virtual/thermal/thermal_message/sconfig";
 
 struct Tier {
@@ -138,7 +138,7 @@ class Booster {
         auto burst = kTouchBurst;
         if (ReadFileToString(kScenarioNode, &value)) {
             std::string scenario = android::base::Trim(value);
-            if (scenario == "2") {
+            if (scenario == "50") {
                 burst = kTouchBurstPlus;
             } else if (scenario == "6" || scenario == "18" || scenario == "19" || scenario == "20") {
                 return false;
@@ -210,8 +210,8 @@ class Booster {
             if (sustainedTouch) return nullptr;
             tiers = kNormalTiers;
             tempNode = skinTempNode();
-        } else if (scenario == "2") {
-            // Normal but not Normal: Relaxed skin ceiling and longer burst
+        } else if (scenario == "50") {
+            // Normal but not Normal (per-normal): Relaxed skin ceiling and longer burst
             if (sustainedTouch) return nullptr;
             tiers = kNormalPlusTiers;
             tempNode = skinTempNode();
