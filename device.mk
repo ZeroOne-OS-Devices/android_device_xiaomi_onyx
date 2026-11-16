@@ -106,12 +106,15 @@ PRODUCT_COPY_FILES += \
 # PAL throws while it initialises and the audio HAL never comes up. The mixer paths are Xiaomi's with
 # mixer_paths_overlay_static.xml merged in (configs/audio/merge_mixer_overlay.py): the stock PAL applied
 # that overlay (speaker paths, aw882xx/sia91xx amp controls) at runtime, the source PAL does not.
+# The resourcemanager is Xiaomi's odm copy with PAL logging at the level of the stock vendor copy
+# (3, errors and info): the odm copy's 0x7 adds debug, a line for every 1 ms MMAP write while a game
+# or a call plays audio, about a thousand a second.
 XIAOMI_ODM_ETC := vendor/xiaomi/onyx/proprietary/odm/etc
 
 PRODUCT_COPY_FILES += \
     $(XIAOMI_ODM_ETC)/usecaseKvManager.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usecaseKvManager.xml \
     $(LOCAL_PATH)/configs/audio/mixer_paths_tuna_mtp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/sku_tuna/mixer_paths_tuna_mtp.xml \
-    $(XIAOMI_ODM_ETC)/audio/sku_tuna/resourcemanager_tuna_mtp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/sku_tuna/resourcemanager_tuna_mtp.xml
+    $(LOCAL_PATH)/configs/audio/resourcemanager_tuna_mtp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/sku_tuna/resourcemanager_tuna_mtp.xml
 
 # The source AGM loads the ACDB from /vendor/etc/acdbdata/<sound card>, the stock one from
 # /odm/etc/acdbdata/Fluence (sia91xx/ for SIA amps; Awinic units use the base one). Without an ACDB
