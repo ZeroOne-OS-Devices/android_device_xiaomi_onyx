@@ -24,3 +24,10 @@ telephony.lteOnCdmaDevice=1
 
 # WFD
 persist.debug.wfd.enable=1
+
+# Xiaomi's camera blobs log every preview frame while a third party app uses the camera (a video
+# call): LDC-NODE errors for Xiaomi vendor tags such an app never sets, and midlhook info for each
+# FastRPC call of the SNPE HTP stub. About a hundred lines a second for a whole call. liblog drops
+# them in the process, before logd. Camera errors keep logging under CamX, ChiX and the HAL tags.
+log.tag.LDC-NODE=S
+log.tag.midlhook=W
