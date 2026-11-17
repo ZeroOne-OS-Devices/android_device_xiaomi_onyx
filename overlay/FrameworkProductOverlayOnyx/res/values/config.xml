@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Swipe from a bottom corner for the assistant (Zero Launcher: Circle to Search), on by
+         default as in AOSP. PixelConfigOverlay2021_GMS turns it off, and with it off SystemUI tells
+         the launcher there is no assistant, so the corner swipe was taken as a plain swipe. -->
+    <bool name="config_assistTouchGestureEnabledDefault">true</bool>
+</resources>
