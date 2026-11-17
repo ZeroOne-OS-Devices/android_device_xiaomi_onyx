@@ -26,6 +26,11 @@ PRODUCT_PACKAGES += \
     vendor.qti.hardware.servicetracker@1.0.vendor \
     vendor.qti.hardware.servicetracker@1.1.vendor
 
+# The workload classifier's model library (vendor/xiaomi/onyx-perf) runs TensorFlow Lite in the app
+PRODUCT_PACKAGES += \
+    libtextclassifier_hash \
+    libtflite
+
 # perfservice: the binder service apps reach perfd through (vendor.perfservice)
 PRODUCT_COPY_FILES += \
     device/xiaomi/onyx/perf/perfservice.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/perfservice.rc

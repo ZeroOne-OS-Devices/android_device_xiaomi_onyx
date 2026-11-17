@@ -9,3 +9,8 @@ r_dir_file(vendor_hal_perf_default, vendor_sysfs_xm_power)
 # Stock perfd also writes mi_thermald's boost node (thermal_message/boost). onyx-thermalbreak is its
 # only writer here, so perfd stays denied, without filling the log.
 dontaudit vendor_hal_perf_default sysfs_thermal:file write;
+
+# Its learning module's stats come over netlink, which needs CAP_NET_ADMIN ("NL SOC receive error:
+# Operation not permitted"), and it reads the stat of tasks it boosts, shsusrd's among them
+allow vendor_hal_perf_default self:capability net_admin;
+r_dir_file(vendor_hal_perf_default, vendor_shsusrd)
