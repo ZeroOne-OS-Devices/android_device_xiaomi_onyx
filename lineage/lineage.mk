@@ -24,13 +24,17 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     XiaomiParts
 
-# Power: libperfmgr
+# Power: Qualcomm's power HAL over perfd and BoostFramework (perf/perf.mk). Its LAUNCH mode also
+# sets vendor.powerhal.onyx.interaction for onyx-thermalbreak (power/).
 PRODUCT_PACKAGES += \
-    android.hardware.power-service.lineage-libperfmgr
+    android.hardware.power-service-qti
 
-PRODUCT_COPY_FILES += \
-    device/xiaomi/onyx/configs/power/powerhint.json:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.json
+$(call inherit-product, device/xiaomi/onyx/perf/perf.mk)
 
+$(call soong_config_set,qtipower,mode_ext_lib,//device/xiaomi/onyx:libpower-mode-onyx)
+
+# ZeroEngine builds against the libperfmgr power extension (pixel-power-ext-V1-java); without a
+# libperfmgr HAL it finds no extension and leaves sched_boost alone.
 PRODUCT_SOONG_NAMESPACES += \
     hardware/google/interfaces \
     hardware/google/pixel/pixelstats \

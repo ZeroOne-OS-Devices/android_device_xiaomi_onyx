@@ -1,0 +1,11 @@
+#
+# SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+# SPDX-License-Identifier: Apache-2.0
+#
+
+# Stock's system_ext/etc/init/perfservice.rc without its MIUI lines (a second zram swapon and a
+# stop on cuttlefish)
+service vendor.perfservice /system_ext/bin/perfservice
+    class main
+    user system
+    group system readproc
