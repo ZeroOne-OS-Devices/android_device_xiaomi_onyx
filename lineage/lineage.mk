@@ -33,14 +33,6 @@ $(call inherit-product, device/xiaomi/onyx/perf/perf.mk)
 
 $(call soong_config_set,qtipower,mode_ext_lib,//device/xiaomi/onyx:libpower-mode-onyx)
 
-# ZeroEngine builds against the libperfmgr power extension (pixel-power-ext-V1-java); without a
-# libperfmgr HAL it finds no extension and leaves sched_boost alone.
-PRODUCT_SOONG_NAMESPACES += \
-    hardware/google/interfaces \
-    hardware/google/pixel/pixelstats \
-    hardware/google/pixel/power-libperfmgr \
-    hardware/lineage/interfaces/power-libperfmgr
-
 # Touch: glove mode and high touch polling rate over touchfeature
 PRODUCT_PACKAGES += \
     vendor.lineage.touch-service.onyx
