@@ -30,6 +30,11 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += \
     device/xiaomi/onyx/perf/perfservice.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/perfservice.rc
 
+# Seccomp policies of perfservice and qsap_qapeservice: stock's, plus the syscalls Android 17 needs
+PRODUCT_COPY_FILES += \
+    device/xiaomi/onyx/perf/seccomp/perfservice.policy:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/seccomp_policy/perfservice.policy \
+    device/xiaomi/onyx/perf/seccomp/qsap_qapeservice.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/qsap_qapeservice.policy
+
 # As stock vendor/build.prop. Stock's product/etc/build.prop turns the scroll optimizer
 # (ro.vendor.perf.scroll_opt, QXPerformance) off, so it is left unset (false) here too.
 PRODUCT_VENDOR_PROPERTIES += \
