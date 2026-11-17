@@ -14,5 +14,5 @@ dontaudit vendor_hal_perf_default sysfs_thermal:file write;
 # permitted"). AOSP forbids it for HALs (hal_neverallows.te), so it stays denied, without the log.
 dontaudit vendor_hal_perf_default self:capability net_admin;
 
-# It reads the stat of tasks it boosts, shsusrd's among them
-r_dir_file(vendor_hal_perf_default, vendor_shsusrd)
+# It reads /proc/<pid> of the tasks it boosts (camera HAL, mediacodec, shsusrd, apps), as stock lets it
+r_dir_file(vendor_hal_perf_default, domain)
