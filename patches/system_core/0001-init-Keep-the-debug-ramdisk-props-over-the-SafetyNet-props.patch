@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Tue, 17 Nov 2026 20:00:00 +0700
+Subject: [PATCH] init: Keep the debug ramdisk props over the SafetyNet props
+
+DerpFest sets the SafetyNet props (ro.debuggable=0, ro.adb.secure=1,
+ro.force.debuggable=0, ...) after every .prop file, so a debug ramdisk
+(vendor_boot-debug.img on an unlocked device) gives neither adb root nor
+adb during boot. Leave them out when the debug ramdisk's adb_debug.prop
+was loaded; a normal boot still gets them.
+---
+ init/property_service.cpp | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/init/property_service.cpp b/init/property_service.cpp
+index 133deb7..cedea9c 100644
+--- a/init/property_service.cpp
++++ b/init/property_service.cpp
+@@ -1320,8 +1320,11 @@ void PropertyLoadBootDefaults() {
+     load_properties_from_partition("odm", /* support_legacy_path_until */ 28);
+     load_properties_from_partition("product", /* support_legacy_path_until */ 30);
+ 
++    // Only there on an unlocked device booted with a debug ramdisk (vendor_boot-debug.img)
++    bool debug_ramdisk = false;
+     if (access(kDebugRamdiskProp, R_OK) == 0) {
+         LOG(INFO) << "Loading " << kDebugRamdiskProp;
++        debug_ramdisk = true;
+         if (auto res = load_properties_from_file(kDebugRamdiskProp, nullptr, &properties);
+             !res.ok()) {
+             LOG(WARNING) << res.error();
+@@ -1348,8 +1351,10 @@ void PropertyLoadBootDefaults() {
+     property_initialize_ro_cpu_abilist();
+     property_initialize_ro_vendor_api_level();
+ 
++    // The debug ramdisk asks for ro.debuggable=1 and ro.adb.secure=0 (adb root, adb from early
++    // boot); the SafetyNet props would set them back.
+     if (SPOOF_SAFETYNET) {
+-      if (!IsRecoveryMode()) {
++      if (!IsRecoveryMode() && !debug_ramdisk) {
+         SetSafetyNetProps();
+       }
+     }
+-- 
+2.47.0
