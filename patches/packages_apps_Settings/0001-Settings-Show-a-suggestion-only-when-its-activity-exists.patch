@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Tue, 17 Nov 2026 23:55:00 +0700
+Subject: [PATCH] Settings: Show a suggestion only when its activity exists
+
+The DerpFest suggestions check their target with
+Intent.resolveActivity(), which returns an explicit intent's component
+without looking it up. On a build without GameSpace (onyx replaces it
+with ZeroEngine) the GameSpace suggestion stayed, and tapping it crashed
+Settings: ActivityNotFoundException for
+io.chaldeaprjkt.gamespace/.settings.SettingsActivity. Ask the package
+manager instead.
+---
+ .../suggestions/DerpFestSuggestionProvider.java    |   15 ++++++++++-----
+ .../system/SystemSuggestionsController.java        |    9 ++++++---
+ 2 files changed, 16 insertions(+), 8 deletions(-)
+
+diff --git a/src/com/android/settings/dashboard/suggestions/DerpFestSuggestionProvider.java b/src/com/android/settings/dashboard/suggestions/DerpFestSuggestionProvider.java
+index 3aa3b09..5d19713 100644
+--- a/src/com/android/settings/dashboard/suggestions/DerpFestSuggestionProvider.java
++++ b/src/com/android/settings/dashboard/suggestions/DerpFestSuggestionProvider.java
+@@ -172,7 +172,8 @@ public class DerpFestSuggestionProvider {
+                     .setTitleRes(R.string.derpfest_suggestion_customizations_title)
+                     .setSourceMetricsCategory(0)
+                     .toIntent();
+-            if (intent.resolveActivity(context.getPackageManager()) != null) {
++            if (context.getPackageManager().resolveActivity(intent,
++                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                 return intent;
+             }
+         } catch (Exception e) {
+@@ -264,7 +265,8 @@ public class DerpFestSuggestionProvider {
+             ComponentName component = new ComponentName("io.chaldeaprjkt.gamespace",
+                     "io.chaldeaprjkt.gamespace.settings.SettingsActivity");
+             intent.setComponent(component);
+-            if (intent.resolveActivity(context.getPackageManager()) != null) {
++            if (context.getPackageManager().resolveActivity(intent,
++                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                 return intent;
+             }
+         } catch (Exception e) {
+@@ -280,7 +282,8 @@ public class DerpFestSuggestionProvider {
+                     .setTitleRes(R.string.derpfest_suggestion_customizations_title)
+                     .setSourceMetricsCategory(0)
+                     .toIntent();
+-            if (intent.resolveActivity(context.getPackageManager()) != null) {
++            if (context.getPackageManager().resolveActivity(intent,
++                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                 return intent;
+             }
+         } catch (Exception e) {
+@@ -296,7 +299,8 @@ public class DerpFestSuggestionProvider {
+                     .setTitleRes(R.string.derpfest_suggestion_spoofing_title)
+                     .setSourceMetricsCategory(0)
+                     .toIntent();
+-            if (intent.resolveActivity(context.getPackageManager()) != null) {
++            if (context.getPackageManager().resolveActivity(intent,
++                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                 return intent;
+             }
+         } catch (Exception e) {
+@@ -311,7 +315,8 @@ public class DerpFestSuggestionProvider {
+             intent.setPackage("org.lineageos.lineageparts");
+             intent.setClassName("org.lineageos.lineageparts",
+                     "org.lineageos.lineageparts.input.ButtonSettings");
+-            if (intent.resolveActivity(context.getPackageManager()) != null) {
++            if (context.getPackageManager().resolveActivity(intent,
++                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                 return intent;
+             }
+         } catch (Exception e) {
+diff --git a/src/com/android/settings/system/SystemSuggestionsController.java b/src/com/android/settings/system/SystemSuggestionsController.java
+index c6fa530..037114e 100644
+--- a/src/com/android/settings/system/SystemSuggestionsController.java
++++ b/src/com/android/settings/system/SystemSuggestionsController.java
+@@ -102,7 +102,8 @@ public class SystemSuggestionsController extends BasePreferenceController {
+                     "io.chaldeaprjkt.gamespace.settings.SettingsActivity");
+             intent.setComponent(component);
+             // Verify the intent can be resolved
+-            if (intent.resolveActivity(context.getPackageManager()) != null) {
++            if (context.getPackageManager().resolveActivity(intent,
++                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                 return intent;
+             }
+         } catch (Exception e) {
+@@ -122,7 +123,8 @@ public class SystemSuggestionsController extends BasePreferenceController {
+                     .setSourceMetricsCategory(0)
+                     .toIntent();
+             // Verify the intent can be resolved
+-            if (intent.resolveActivity(context.getPackageManager()) != null) {
++            if (context.getPackageManager().resolveActivity(intent,
++                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                 return intent;
+             }
+         } catch (Exception e) {
+@@ -138,7 +140,8 @@ public class SystemSuggestionsController extends BasePreferenceController {
+             intent.setClassName("org.lineageos.lineageparts",
+                     "org.lineageos.lineageparts.input.ButtonSettings");
+             // Verify the intent can be resolved
+-            if (intent.resolveActivity(context.getPackageManager()) != null) {
++            if (context.getPackageManager().resolveActivity(intent,
++                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                 return intent;
+             }
+         } catch (Exception e) {
+-- 
+2.47.0
