@@ -3,8 +3,9 @@
 allow vendor_hal_perf_default proc_walt:dir search;
 allow vendor_hal_perf_default proc_walt:file rw_file_perms;
 
-# Its learning module reads the battery state (mca_business_battery)
+# Its learning module reads the battery state (mca_business_battery) and thermal data
 r_dir_file(vendor_hal_perf_default, vendor_sysfs_xm_power)
+r_dir_file(vendor_hal_perf_default, thermal_data_file)
 
 # Stock perfd also writes mi_thermald's boost node (thermal_message/boost). onyx-thermalbreak is its
 # only writer here, so perfd stays denied, without filling the log.
