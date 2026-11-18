@@ -3,3 +3,10 @@
 # lets only gmscore_app and platform_app(_36) do that; untrusted apps go through perfservice.
 hal_client_domain(priv_app, vendor_hal_perf)
 hal_client_domain(priv_app_36, vendor_hal_perf)
+
+# Qualcomm's policy lets apps reach the QSPM HAL (Adreno app profiles load through it) for priv_app,
+# platform_app and the old untrusted_app domains. Android 17 split priv_app_36 and platform_app_36
+# off, and they were left out: Settings Services got "SELinux denied for service" and Adreno logged
+# "QSPM AIDL service doesn't exist". Stock grants priv_app and platform_app.
+hal_client_domain(priv_app_36, vendor_hal_qspmhal)
+hal_client_domain(platform_app_36, vendor_hal_qspmhal)
