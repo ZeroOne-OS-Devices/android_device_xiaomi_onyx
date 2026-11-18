@@ -1,0 +1,11 @@
+//
+// SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+// SPDX-License-Identifier: Apache-2.0
+//
+
+// Points DerpFest's Updater (org.lineageos.updater) at fakhrads-builds instead of DerpFest's own
+// OTA list, which has no entry for this unofficial build. build-derp-uploader.sh publishes the list.
+runtime_resource_overlay {
+    name: "DerpUpdaterOverlayOnyx",
+    system_ext_specific: true,
+}

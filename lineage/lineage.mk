@@ -18,7 +18,8 @@ PRODUCT_COPY_FILES += \
 PRODUCT_PACKAGES += \
     LineageSDKOverlayOnyx \
     LineageSDKOverlayOnyxCN \
-    LineageSettingsOverlayOnyx
+    LineageSettingsOverlayOnyx \
+    DerpUpdaterOverlayOnyx
 
 # Parts (built on the Lineage Settings resources)
 PRODUCT_PACKAGES += \
