@@ -4,7 +4,8 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <!-- Maintainer card in About phone (unofficial builds) -->
+    <!-- Maintainer card in About phone -->
+    <string name="derpfest_maintainer" translatable="false">fakhrads</string>
     <string name="build_maintainer_summary" translatable="false">fakhrads</string>
     <string name="build_maintainer_donate_url" translatable="false">https://fakhrads.dev</string>
 </resources>
