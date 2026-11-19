@@ -534,9 +534,6 @@ PRODUCT_COPY_FILES += \
 # Game engine (replaces GameSpace)
 $(call inherit-product-if-exists, packages/apps/ZeroEngine/zeroengine.mk)
 
-# Zero Launcher (fakhrads Launcher3 fork, replaces NexusLauncherRelease)
-$(call inherit-product-if-exists, packages/apps/Launcher3/zerolauncher.mk)
-
 # ZeroEngine opens apps in floating windows over games. The WM shell only sets up freeform
 # windows (and their caption to move and resize them) when freeform support is on at boot.
 PRODUCT_COPY_FILES += \
