@@ -17,8 +17,7 @@
          rates. -->
     <integer name="config_keyguardRefreshRate">120</integer>
 
-    <!-- One shade, notifications and quick settings together, as before. The default is the dual
-         shade (a pull from the left is only notifications, quick settings sit on the right). It
-         stays a choice in Settings (Settings.Secure dual_shade); this is only what it starts as. -->
-    <bool name="config_dualShadeEnabledByDefault">false</bool>
+    <!-- Start with dual shade enabled (notifications on the left, quick settings on the right).
+         It stays a choice in Settings (Settings.Secure dual_shade); this is only what it starts as. -->
+    <bool name="config_dualShadeEnabledByDefault">true</bool>
 </resources>
