@@ -1,0 +1,20 @@
+//
+// SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+// SPDX-License-Identifier: Apache-2.0
+//
+
+cc_prebuilt_binary {
+    name: "OnyxRemovePackages",
+    overrides: [
+        "FossifyGallery",
+        "Gallery",
+        "Gallery2",
+        "Glimpse",
+        "SnapdragonGallery",
+    ],
+    strip: {
+        none: true,
+    },
+    check_elf_files: false,
+    srcs: ["OnyxRemovePackages"],
+}

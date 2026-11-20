@@ -98,7 +98,9 @@ BOARD_BOOTCONFIG := \
     androidboot.serialconsole=0 \
     androidboot.usbcontroller=a600000.dwc3 \
     androidboot.load_modules_parallel=true \
+    androidboot.hypervisor.vm.supported=true \
     androidboot.hypervisor.protected_vm.supported=true \
+    androidboot.hypervisor.version=gunyah \
     androidboot.vendor.qspa=true
 
 # Kernel modules

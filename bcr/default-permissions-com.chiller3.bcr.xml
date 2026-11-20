@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<exceptions>
+    <exception package="com.chiller3.bcr">
+        <!-- Exempt READ_CALL_LOG from Android 10+ hard restriction -->
+        <permission name="android.permission.READ_CALL_LOG" fixed="false" whitelisted="true" />
+    </exception>
+</exceptions>

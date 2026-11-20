@@ -7,12 +7,20 @@
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 
+# Exclude Accord music player
+TARGET_INCLUDE_ACCORD := false
+
 # Inherit some common Lineage stuff.
 $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
 
 # Inherit from onyx device
 $(call inherit-product, device/xiaomi/onyx/device.mk)
 $(call inherit-product, device/xiaomi/onyx/lineage/lineage.mk)
+$(call inherit-product, device/xiaomi/onyx/bcr/bcr.mk)
+
+# Exclude FossifyGallery and stock gallery apps
+PRODUCT_PACKAGES += \
+    OnyxRemovePackages
 
 # Boot animation
 TARGET_SCREEN_HEIGHT := 2772
