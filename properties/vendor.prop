@@ -60,7 +60,7 @@ vendor.wv.oemcrypto.debug.enable_external_display_check=false
 vendor.wv.oemcrypto.debug.enable_hlos_data_path=true
 
 # Displayfeature
-ro.vendor.displayfeature.dump=true
+ro.vendor.displayfeature.dump=false
 
 # DPM
 persist.vendor.dpm.vndr.feature=1

@@ -81,13 +81,9 @@ function configure_read_ahead_kb_values() {
 	# /sys/block/dm-0/queue/read_ahead_kb to /sys/block/dm-10/queue/read_ahead_kb
 	# /sys/block/sda/queue/read_ahead_kb to /sys/block/sdh/queue/read_ahead_kb
 
-	# Set 128 for <= 4GB &
-	# set 512 for >= 5GB targets.
-	if [ $MemTotal -le 4194304 ]; then
-		ra_kb=128
-	else
-		ra_kb=512
-	fi
+	# onyx: UFS 4.0 performs better with 128 KB read-ahead after boot to avoid
+	# read amplification on random I/O (app launches, SQLite, game asset loads).
+	ra_kb=128
 	if [ -f /sys/block/mmcblk0/bdi/read_ahead_kb ]; then
 		echo $ra_kb > /sys/block/mmcblk0/bdi/read_ahead_kb
 	fi
@@ -170,7 +166,12 @@ function configure_memory_parameters() {
 	# Call configure_min_free_kbytes after
 	configure_min_free_kbytes
 
-	echo 100 > /proc/sys/vm/swappiness
+	# Enable full MGLRU (including non-leaf PMD accessed-bit clearing)
+	if [ -f /sys/kernel/mm/lru_gen/enabled ]; then
+		echo 0x0007 > /sys/kernel/mm/lru_gen/enabled
+	fi
+
+	echo 60 > /proc/sys/vm/swappiness
 
 	# Disable periodic kcompactd wakeups. We do not use THP, so having many
 	# huge pages is not as necessary.

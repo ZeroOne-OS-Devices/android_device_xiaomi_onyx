@@ -118,8 +118,12 @@ class Booster {
     // when a touch has gone on past kTouchBurst.
     void renew() {
         std::lock_guard<std::mutex> lock(mLock);
-        if ((mTouch || mLaunch) && (Clock::now() - mLastWrite >= kRenewInterval ||
-                                    (!mSustained && sustainedLocked()))) {
+        if (!mTouch && !mLaunch) return;
+        const auto now = Clock::now();
+        const bool needRenew = now - mLastWrite >= kRenewInterval;
+        const bool maybeSustained = !mSustained && mTouch && !mLaunch &&
+                                    now - mTouchStart >= kTouchBurst;
+        if (needRenew || maybeSustained) {
             applyLocked();
         }
     }
@@ -133,23 +137,25 @@ class Booster {
         applyLocked();
     }
 
-    bool sustainedLocked() const {
-        std::string value;
-        auto burst = kTouchBurst;
-        if (ReadFileToString(kScenarioNode, &value)) {
-            std::string scenario = android::base::Trim(value);
-            if (scenario == "50") {
-                burst = kTouchBurstPlus;
-            } else if (scenario == "6" || scenario == "18" || scenario == "19" || scenario == "20") {
-                return false;
-            }
+    bool sustainedLocked(const std::string& scenario) const {
+        if (!mTouch || mLaunch) return false;
+        if (scenario == "6" || scenario == "18" || scenario == "19" || scenario == "20") {
+            return false;
         }
-        return mTouch && !mLaunch && Clock::now() - mTouchStart >= burst;
+        const auto burst = (scenario == "50") ? kTouchBurstPlus : kTouchBurst;
+        return Clock::now() - mTouchStart >= burst;
     }
 
     void applyLocked() {
-        mSustained = sustainedLocked();
-        const Tier* tier = (mTouch || mLaunch) ? pickTier(mSustained) : nullptr;
+        std::string scenario;
+        if (mTouch || mLaunch) {
+            std::string value;
+            if (ReadFileToString(kScenarioNode, &value)) {
+                scenario = android::base::Trim(value);
+            }
+        }
+        mSustained = sustainedLocked(scenario);
+        const Tier* tier = (mTouch || mLaunch) ? pickTier(scenario, mSustained) : nullptr;
         // A boost sets the clusters to its targets, so it would lower limits that are higher
         // (the game profile below ~36 C). Only start one where it lifts the gold cluster; while
         // a boost runs, the limit read is its own.
@@ -197,10 +203,8 @@ class Booster {
         return node;
     }
 
-    static const Tier* pickTier(bool sustainedTouch) {
-        std::string value;
-        if (!ReadFileToString(kScenarioNode, &value)) return nullptr;
-        std::string scenario = android::base::Trim(value);
+    static const Tier* pickTier(const std::string& scenario, bool sustainedTouch) {
+        if (scenario.empty()) return nullptr;
         std::span<const Tier> tiers;
         std::string tempNode;
         if (scenario == "1" || scenario == "11") {
@@ -226,6 +230,7 @@ class Booster {
             return nullptr;
         }
 
+        std::string value;
         int milliC;
         if (tempNode.empty() || !ReadFileToString(tempNode, &value) ||
             !android::base::ParseInt(android::base::Trim(value), &milliC)) {

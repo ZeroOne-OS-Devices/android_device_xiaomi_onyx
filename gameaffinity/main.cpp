@@ -42,16 +42,27 @@
 using namespace std::chrono_literals;
 
 static constexpr char kTopAppTasks[] = "/dev/cpuset/top-app/tasks";
+static constexpr char kBacklightBrightness[] = "/sys/class/backlight/panel0-backlight/brightness";
 static constexpr auto kScanPeriod = 2s;
 // After this many scans in a row that widened nothing, scan at kIdleScanPeriod instead
 static constexpr int kIdleScans = 5;
 static constexpr auto kIdleScanPeriod = 10s;
+static constexpr auto kScreenOffScanPeriod = 60s;
 // This many threads in front that the last scan did not see (an app or a game scene starting)
 // bring the scans back to kScanPeriod
 static constexpr size_t kNewThreadsForFastScan = 8;
 // How many times in a row one thread is bound back to the prime core right after a widening
 // (or cannot be widened at all) before it is left as the app wants it
 static constexpr int kMaxReverts = 3;
+
+static bool IsScreenOn() {
+    FILE* f = fopen(kBacklightBrightness, "re");
+    if (!f) return true;
+    int brightness = 1;
+    if (fscanf(f, "%d", &brightness) != 1) brightness = 1;
+    fclose(f);
+    return brightness > 0;
+}
 
 static int ReadCapacity(int cpu) {
     char path[64];
@@ -118,8 +129,14 @@ int main() {
     // is gone from the top-app cpuset
     std::unordered_map<pid_t, Thread> threads;
     std::unordered_set<pid_t> seen, lastSeen;
+    seen.reserve(256);
+    lastSeen.reserve(256);
     int idleScans = 0;
     while (true) {
+        if (!IsScreenOn()) {
+            std::this_thread::sleep_for(kScreenOffScanPeriod);
+            continue;
+        }
         std::this_thread::sleep_for(idleScans >= kIdleScans ? kIdleScanPeriod : kScanPeriod);
         FILE* tasks = fopen(kTopAppTasks, "re");
         if (!tasks) continue;
