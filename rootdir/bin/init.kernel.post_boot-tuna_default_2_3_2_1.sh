@@ -74,10 +74,10 @@ if [ -d /proc/sys/walt ]; then
 	echo 0x60 > /proc/sys/walt/sched_sbt_pause_cpus
 
 	# Setting b.L scheduler parameters
-	echo 95 95 95 > /proc/sys/walt/sched_upmigrate
-	echo 85 85 85 > /proc/sys/walt/sched_downmigrate
-	echo 80 > /proc/sys/walt/sched_group_downmigrate
-	echo 90 > /proc/sys/walt/sched_group_upmigrate
+	echo 85 85 85 > /proc/sys/walt/sched_upmigrate
+	echo 75 75 75 > /proc/sys/walt/sched_downmigrate
+	echo 75 > /proc/sys/walt/sched_group_downmigrate
+	echo 85 > /proc/sys/walt/sched_group_upmigrate
 	echo 1 > /proc/sys/walt/sched_walt_rotate_big_tasks
 	echo 400000000 > /proc/sys/walt/sched_coloc_downmigrate_ns
 	echo 16000000 16000000 16000000 16000000 16000000 16000000 16000000 5000000 > /proc/sys/walt/sched_coloc_busy_hyst_cpu_ns
@@ -122,9 +122,9 @@ if [ -d /proc/sys/walt ]; then
 	# Turn off scheduler boost at the end
 	echo 0 > /proc/sys/walt/sched_boost
 
-	# configure input boost settings
-	echo 1075200 0 0 0 0 0 0 0 > /proc/sys/walt/input_boost/input_boost_freq
-	echo 40 > /proc/sys/walt/input_boost/input_boost_ms
+	# configure input boost settings (low-voltage Gold floor for 120Hz touch, Prime untouched)
+	echo 1190400 0 1190400 0 0 1190400 0 0 > /proc/sys/walt/input_boost/input_boost_freq
+	echo 80 > /proc/sys/walt/input_boost/input_boost_ms
 
 	echo "walt" > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
 	echo "walt" > /sys/devices/system/cpu/cpufreq/policy2/scaling_governor

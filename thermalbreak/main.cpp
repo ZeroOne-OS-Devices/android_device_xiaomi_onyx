@@ -64,13 +64,13 @@ struct Tier {
 static constexpr char kGoldMaxNode[] = "/sys/devices/system/cpu/cpufreq/policy2/scaling_max_freq";
 
 // Normal profile (everyday apps, and games on Balanced or Battery), by the back of the phone.
-// mi_thermald's normal profile holds the gold clusters at ~2.2-2.3 GHz, and a boost only starts
-// where it lifts that limit. Measured with no boost, scrolling TikTok for 2 min janked 4% of
-// frames (P90 9 ms) and the gold clusters spent ~85% of the time below that limit, while the back
-// still reached 39 C. So the lift is kept for launches and the start of a touch, and from 38 C
-// on the back there is none.
+// Keep ceilings near the hardware V/F efficiency knee (2.21-2.44 GHz Gold, 2.40-2.52 GHz Prime)
+// instead of pushing 2.8 GHz, while preventing mi_thermald from clamping below the knee during
+// short touches up to 41 C on quiet_therm (which already reads 38-40 C during everyday 120Hz use).
+// Above 41 C on the back, drop the boost completely so the phone stays cool.
 static constexpr Tier kNormalTiers[] = {
-        {38000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
+        {39500, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2515200"},
+        {41000, 2208000, "cpu2:2208000 cpu5:2208000 cpu7:2400000"},
 };
 // Normal but not Normal: relaxed skin ceiling (40 C) to avoid micro-stuttering during active feed
 static constexpr Tier kNormalPlusTiers[] = {
@@ -78,7 +78,7 @@ static constexpr Tier kNormalPlusTiers[] = {
 };
 // A touch that goes on longer than this (scrolling a feed) is no longer boosted in the normal
 // profile. AOSP describes touch boost as a short frequency floor after a touch (jank_capacity).
-static constexpr auto kTouchBurst = 1500ms;
+static constexpr auto kTouchBurst = 1800ms;
 static constexpr auto kTouchBurstPlus = 2500ms;
 
 // The game profile (Performance mode) allows everything up to ~35 C, then 2208/2323/2400 MHz up
