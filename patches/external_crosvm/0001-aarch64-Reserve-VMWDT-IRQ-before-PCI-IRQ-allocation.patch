@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Sun, 22 Nov 2026 06:46:30 +0700
+Subject: [PATCH] aarch64: Reserve VMWDT IRQ before PCI IRQ allocation
+
+AArch64::build_vm() allocates PCI device IRQs sequentially starting at
+AARCH64_IRQ_BASE (4) before add_arch_devs() registers AARCH64_VMWDT_IRQ
+(15). When a VM attaches 12 or more PCI virtio devices (such as Android
+Linux Terminal), PCI allocation hands out IRQ 15 and registers an irqfd
+with label 15; add_arch_devs() then attempts to register irqfd label 15
+again for vmwdt, causing Gunyah's gunyah_vm_add_resource_ticket() to fail
+with -EEXIST ("failed to register irq fd: File exists (os error 17)").
+
+Reserve AARCH64_VMWDT_IRQ in system_allocator prior to
+arch::generate_pci_root() so PCI IRQ allocation skips IRQ 15.
+
+Signed-off-by: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+---
+ aarch64/src/lib.rs | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/aarch64/src/lib.rs b/aarch64/src/lib.rs
+index 000000000..111111111 100644
+--- a/aarch64/src/lib.rs
++++ b/aarch64/src/lib.rs
+@@ -743,6 +743,9 @@ impl Arch for AArch64 {
+             .into_iter()
+             .map(|(dev, jail_orig)| (dev.into_pci_device().unwrap(), jail_orig))
+             .collect();
++        // Reserve the fixed vmwdt IRQ so PCI IRQ allocation does not collide with it
++        // (Gunyah rejects duplicate irqfd labels with -EEXIST).
++        system_allocator.reserve_irq(AARCH64_VMWDT_IRQ);
+         let (pci, pci_irqs, mut pid_debug_label_map, _amls, _gpe_scope_amls) =
+             arch::generate_pci_root(
+                 pci_devices,
+-- 
+2.47.3
