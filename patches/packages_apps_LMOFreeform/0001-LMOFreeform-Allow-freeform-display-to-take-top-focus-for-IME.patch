@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Sat, 21 Nov 2026 19:55:00 +0700
+Subject: [PATCH] LMOFreeform: Allow freeform display to take top focus for IME
+
+DerpFest commit 188f75ec added FLAG_OWN_FOCUS | FLAG_STEAL_TOP_FOCUS_DISABLED
+to the LMOFreeform virtual display. Because LMOFreeform virtual displays use
+DISPLAY_IME_POLICY_FALLBACK_DISPLAY (showing the soft keyboard on the default
+display), WindowManagerService.moveDisplayToTopInternal() rejecting top-focus
+transfer leaves mTopFocusedDisplayId pinned to DEFAULT_DISPLAY (e.g. a
+fullscreen game). DisplayContent.computeImeControlTarget() then evaluates
+isFocusedOnAnotherDisplay as false and never activates RemoteInsetsControlTarget,
+so the soft keyboard fails to appear when typing inside a floating window.
+
+Match upstream LMODroid 17 / Evolution X by keeping only FLAG_TRUSTED.
+---
+ .../com/android/server/display/LMOFreeformDisplayAdapter.java | 8 ++------
+ 1 file changed, 2 insertions(+), 6 deletions(-)
+
+diff --git a/freeform-server/src/main/java/com/android/server/display/LMOFreeformDisplayAdapter.java b/freeform-server/src/main/java/com/android/server/display/LMOFreeformDisplayAdapter.java
+index 1111111..2222222 100644
+--- a/freeform-server/src/main/java/com/android/server/display/LMOFreeformDisplayAdapter.java
++++ b/freeform-server/src/main/java/com/android/server/display/LMOFreeformDisplayAdapter.java
+@@ -1,8 +1,6 @@
+ package com.android.server.display;
+ 
+ import static com.android.server.display.DisplayDeviceInfo.FLAG_TRUSTED;
+-import static com.android.server.display.DisplayDeviceInfo.FLAG_OWN_FOCUS;
+-import static com.android.server.display.DisplayDeviceInfo.FLAG_STEAL_TOP_FOCUS_DISABLED;
+ import static com.android.server.display.DisplayModeFactory.createMode;
+ 
+ import android.content.Context;
+@@ -266,10 +264,8 @@ public DisplayDeviceInfo getDisplayDeviceInfoLocked() {
+                 }
+                 mInfo.type = Display.TYPE_OVERLAY;
+                 mInfo.touch = DisplayDeviceInfo.TOUCH_VIRTUAL;
+-                // Keep the virtual display focusable for injected input without allowing it to
+-                // steal global focus from the physical display. System navigation must continue
+-                // to be driven by the primary display while a freeform window is active.
+-                mInfo.flags |= FLAG_TRUSTED | FLAG_OWN_FOCUS | FLAG_STEAL_TOP_FOCUS_DISABLED;
++                // The display is trusted since it is created by system.
++                mInfo.flags |= FLAG_TRUSTED;
+                 mInfo.displayShape = DisplayShape.createDefaultDisplayShape(mInfo.width, mInfo.height, false);
+             }
+             return mInfo;
+-- 
+2.47.3
