@@ -23,7 +23,7 @@ diff --git a/android/virtmgr/src/crosvm.rs b/android/virtmgr/src/crosvm.rs
 index 00000000..11111111 100644
 --- a/android/virtmgr/src/crosvm.rs
 +++ b/android/virtmgr/src/crosvm.rs
-@@ -276,7 +276,13 @@ impl CrosvmCommand {
+@@ -276,7 +276,14 @@ impl CrosvmCommand {
          if !context.config.protectedVm {
              if let Some(custom_pvmfw) = &context.config.customPvmfw {
                  let custom_pvmfw_fd = self.add_preserved_fd(custom_pvmfw.as_ref().try_clone()?);
@@ -34,10 +34,11 @@ index 00000000..11111111 100644
 +                // non-protected VMs while keeping protectedVm strictly on pvmfw.
 +                self.arg("--protected-vm-without-firmware");
 +                self.arg("--unmap-guest-memory-on-fork");
++                self.arg("--lock-guest-memory");
              }
              return Ok(());
          }
-@@ -738,17 +744,24 @@ impl CrosvmCommand {
+@@ -738,17 +745,24 @@ impl CrosvmCommand {
      }
  
      fn get_swiotlb_mib(config: &aidl::VirtualMachineRawConfig) -> u32 {
