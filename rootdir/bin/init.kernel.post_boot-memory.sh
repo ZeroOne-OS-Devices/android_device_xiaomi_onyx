@@ -99,9 +99,9 @@ function configure_read_ahead_kb_values() {
 
 function configure_thp()
 {
-	## Goal is to allow all allocations to use THP whilst minimizing allocaiton delays
-	# Allow all eligibe page faults to use THP
-	echo always > /sys/kernel/mm/transparent_hugepage/enabled
+	## onyx: disable THP as stock HyperOS does to avoid 2MB allocation bloat
+	## and periodic compaction stalls during 120Hz UI workloads.
+	echo never > /sys/kernel/mm/transparent_hugepage/enabled
 	# Prevent page faults on THP-elgible VMAs from causing reclaim or compaction
 	echo never > /sys/kernel/mm/transparent_hugepage/defrag
 
@@ -144,10 +144,9 @@ function configure_min_free_kbytes()
 		MinFreeKbytes=4096
 	fi
 
-	# onyx: keep ~2% of RAM between the low and high watermarks, as Pixel 8 (zuma) does.
-	# With the default (10) the gap was ~11 MB: app launches went into direct reclaim and
-	# lmkd killed dozens of cached apps at once for breaching the low watermark.
-	echo 200 > /proc/sys/vm/watermark_scale_factor
+	# onyx: keep watermark gap close to stock HyperOS (43 -> 50, ~58 MB on 12 GB RAM).
+	# 200 (~230 MB) triggered heavy background kswapd/ZRAM thrashing even with 4+ GB available.
+	echo 50 > /proc/sys/vm/watermark_scale_factor
 
 	# We store min_free_kbytes into a vendor property so that the PASR
 	# HAL can read and set the value for it.
@@ -166,9 +165,12 @@ function configure_memory_parameters() {
 	# Call configure_min_free_kbytes after
 	configure_min_free_kbytes
 
-	# Enable full MGLRU (including non-leaf PMD accessed-bit clearing)
+	# Enable full MGLRU and protect active working set for 1000 ms against refault thrashing
 	if [ -f /sys/kernel/mm/lru_gen/enabled ]; then
 		echo 0x0007 > /sys/kernel/mm/lru_gen/enabled
+	fi
+	if [ -f /sys/kernel/mm/lru_gen/min_ttl_ms ]; then
+		echo 1000 > /sys/kernel/mm/lru_gen/min_ttl_ms
 	fi
 
 	echo 60 > /proc/sys/vm/swappiness

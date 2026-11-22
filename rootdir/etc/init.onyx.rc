@@ -275,9 +275,19 @@ on property:sys.boot_completed=1
     # Enable PowerHAL hint processing
     setprop vendor.powerhal.init 1
 
-    # Keep top-app UI/RenderThread responsive at 120Hz without over-boosting idle cores
+    # Prioritize interactive UI/compositor cgroups over background work at 120Hz
+    # without raising idle clocks (matches stock onyx fg/bg shares and protects SurfaceFlinger)
+    write /dev/cpuctl/top-app/cpu.shares 5120
+    write /dev/cpuctl/foreground/cpu.shares 4196
+    write /dev/cpuctl/foreground_window/cpu.shares 4196
+    write /dev/cpuctl/background/cpu.shares 512
+    write /dev/cpuctl/system-background/cpu.shares 512
     write /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive 1
-    write /dev/cpuctl/top-app/cpu.uclamp.min 10
+    write /dev/cpuctl/top-app/cpu.uclamp.min 15
+    write /dev/cpuctl/foreground/cpu.uclamp.latency_sensitive 1
+    write /dev/cpuctl/foreground/cpu.uclamp.min 10
+    write /dev/cpuctl/foreground_window/cpu.uclamp.latency_sensitive 1
+    write /dev/cpuctl/foreground_window/cpu.uclamp.min 10
 
 service qrtr-lookup /vendor/bin/qrtr-lookup
     class core

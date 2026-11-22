@@ -74,8 +74,10 @@ if [ -d /proc/sys/walt ]; then
 	echo 0x60 > /proc/sys/walt/sched_sbt_pause_cpus
 
 	# Setting b.L scheduler parameters
-	echo 85 85 85 > /proc/sys/walt/sched_upmigrate
-	echo 75 75 75 > /proc/sys/walt/sched_downmigrate
+	# Migrate Little->Gold-A early (85/75) for 120Hz responsiveness, while keeping
+	# partially-halted Titanium (90/80) and Prime (95/85) conservative for thermals.
+	echo 85 90 95 > /proc/sys/walt/sched_upmigrate
+	echo 75 80 85 > /proc/sys/walt/sched_downmigrate
 	echo 75 > /proc/sys/walt/sched_group_downmigrate
 	echo 85 > /proc/sys/walt/sched_group_upmigrate
 	echo 1 > /proc/sys/walt/sched_walt_rotate_big_tasks
@@ -122,9 +124,10 @@ if [ -d /proc/sys/walt ]; then
 	# Turn off scheduler boost at the end
 	echo 0 > /proc/sys/walt/sched_boost
 
-	# configure input boost settings (low-voltage Gold floor for 120Hz touch, Prime untouched)
-	echo 1190400 0 1190400 0 0 1190400 0 0 > /proc/sys/walt/input_boost/input_boost_freq
-	echo 80 > /proc/sys/walt/input_boost/input_boost_ms
+	# configure input boost settings (Silver + always-online Gold-A floor for 120Hz touch;
+	# leave partially-halted Titanium cpu5-6 and Prime cpu7 untouched)
+	echo 1190400 0 1401600 0 0 0 0 0 > /proc/sys/walt/input_boost/input_boost_freq
+	echo 60 > /proc/sys/walt/input_boost/input_boost_ms
 
 	echo "walt" > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
 	echo "walt" > /sys/devices/system/cpu/cpufreq/policy2/scaling_governor

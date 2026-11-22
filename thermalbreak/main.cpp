@@ -64,13 +64,19 @@ struct Tier {
 static constexpr char kGoldMaxNode[] = "/sys/devices/system/cpu/cpufreq/policy2/scaling_max_freq";
 
 // Normal profile (everyday apps, and games on Balanced or Battery), by the back of the phone.
-// Keep ceilings near the hardware V/F efficiency knee (2.21-2.44 GHz Gold, 2.40-2.52 GHz Prime)
-// instead of pushing 2.8 GHz, while preventing mi_thermald from clamping below the knee during
-// short touches up to 41 C on quiet_therm (which already reads 38-40 C during everyday 120Hz use).
-// Above 41 C on the back, drop the boost completely so the phone stays cool.
+// Step down smoothly like stock odm/etc/thermalbreakboostconfig.xml: allow fast race-to-idle
+// bursts while the phone is cool (<38.5 C), step through the V/F efficiency knee up to 41.5 C,
+// and drop boost completely above 41.5 C so the phone stays cool.
 static constexpr Tier kNormalTiers[] = {
-        {39500, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2515200"},
-        {41000, 2208000, "cpu2:2208000 cpu5:2208000 cpu7:2400000"},
+        {36500, 2803200, "cpu2:2803200 cpu5:2707200 cpu7:2841600"},
+        {38500, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
+        {40000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2515200"},
+        {41500, 2208000, "cpu2:2208000 cpu5:2208000 cpu7:2400000"},
+};
+// App launches in Normal profile keep full burst headroom up to 40.5 C skin, as stock does.
+static constexpr Tier kNormalLaunchTiers[] = {
+        {40500, 2803200, "cpu2:2803200 cpu5:2707200 cpu7:2841600"},
+        {41500, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2515200"},
 };
 // Normal but not Normal: relaxed skin ceiling (40 C) to avoid micro-stuttering during active feed
 static constexpr Tier kNormalPlusTiers[] = {
@@ -155,7 +161,7 @@ class Booster {
             }
         }
         mSustained = sustainedLocked(scenario);
-        const Tier* tier = (mTouch || mLaunch) ? pickTier(scenario, mSustained) : nullptr;
+        const Tier* tier = (mTouch || mLaunch) ? pickTier(scenario, mLaunch, mSustained) : nullptr;
         // A boost sets the clusters to its targets, so it would lower limits that are higher
         // (the game profile below ~36 C). Only start one where it lifts the gold cluster; while
         // a boost runs, the limit read is its own.
@@ -203,7 +209,7 @@ class Booster {
         return node;
     }
 
-    static const Tier* pickTier(const std::string& scenario, bool sustainedTouch) {
+    static const Tier* pickTier(const std::string& scenario, bool isLaunch, bool sustainedTouch) {
         if (scenario.empty()) return nullptr;
         std::span<const Tier> tiers;
         std::string tempNode;
@@ -211,8 +217,12 @@ class Booster {
             // Ultra Cool Battery: Suppress all boosts to keep thermals strictly low
             return nullptr;
         } else if (scenario == "0") {
-            if (sustainedTouch) return nullptr;
-            tiers = kNormalTiers;
+            if (isLaunch) {
+                tiers = kNormalLaunchTiers;
+            } else {
+                if (sustainedTouch) return nullptr;
+                tiers = kNormalTiers;
+            }
             tempNode = skinTempNode();
         } else if (scenario == "50") {
             // Normal but not Normal (per-normal): Relaxed skin ceiling and longer burst
