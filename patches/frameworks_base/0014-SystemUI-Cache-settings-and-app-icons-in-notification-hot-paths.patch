@@ -1,0 +1,390 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Sun, 22 Nov 2026 20:17:00 +0700
+Subject: [PATCH] SystemUI: Cache settings and app icons in notification hot paths
+
+Live dumpsys gfxinfo on onyx showed SystemUI dropping 19.17% legacy
+janky frames (409 slow UI thread, 539 slow draw commands, 150-350 ms
+spikes) when expanding/scrolling the notification shade under heavy
+messaging bursts (e.g. Telegram). Four DerpFest hot paths in SystemUI
+still perform uncached synchronous binder IPCs and APK icon decodes on
+the main thread:
+
+1. StatusBarIconTintHelper: getMode() and getCustomColorArgb() query
+   Settings.System with UserHandle.USER_CURRENT (bypassing process
+   cache) on every frame of DarkIconDispatcherImpl#applyIconTint(),
+   BatteryMeterView#onDarkChanged(), and KeyguardStatusBarView. Cache
+   both values with a ContentObserver registered for USER_ALL.
+2. IconManager: already registers a ContentObserver for
+   STATUSBAR_NOTIFICATION_ICON_MODE, STATUSBAR_COLORED_ICONS, and
+   STATUSBAR_PINKBEAN_NOTIFICATION_ICONS, yet readColoredAndPinkBeanIconStyle()
+   still makes 2-3 synchronous USER_CURRENT binder calls on every
+   notification icon create/update. Cache the resolved pair and refresh
+   it from settingsObserver.
+3. StatusBarIconView: when colored app icons are enabled, getIcon()
+   calls PackageManager#getApplicationIcon() and downscales the bitmap
+   synchronously on every notification update. Cache downscaled
+   Drawable.ConstantState entries in a bounded LruCache(64) keyed by
+   package, densityDpi, and night mode.
+4. NotificationIslandManager: onNotificationPosted() calls
+   PackageManager#getApplicationIcon() and getApplicationLabel() on
+   every incoming message burst. Cache both in bounded LruCache(64)
+   instances keyed by package and display/locale config.
+---
+diff --git a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/NotificationIslandManager.kt b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/NotificationIslandManager.kt
+index e278aac44..d4d328005 100644
+--- a/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/NotificationIslandManager.kt
++++ b/packages/SystemUI/src/com/android/systemui/axdynamicbar/data/source/NotificationIslandManager.kt
+@@ -13,7 +13,9 @@ import android.os.Bundle
+ import android.os.Parcelable
+ import android.os.SystemClock
+ import android.service.notification.StatusBarNotification
++import android.content.res.Configuration
+ import android.util.Log
++import android.util.LruCache
+ import android.view.View
+ import android.view.ViewGroup
+ import android.widget.Chronometer
+@@ -151,6 +153,34 @@ constructor(
+     var activeMediaPackageProvider: (() -> String?)? = null
+ 
+     private val seenSignatures = mutableMapOf<String, Long>()
++    private val appIconCache = LruCache<String, Drawable.ConstantState>(64)
++    private val appNameCache = LruCache<String, String>(64)
++
++    private fun loadAppIconCached(pkg: String): Drawable? {
++        val cfg = context.resources.configuration
++        val key = "$pkg:${cfg.densityDpi}:${cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK}"
++        appIconCache.get(key)?.let { return it.newDrawable(context.resources).mutate() }
++        return try {
++            context.packageManager.getApplicationIcon(pkg).also { drawable ->
++                drawable.constantState?.let { appIconCache.put(key, it) }
++            }
++        } catch (_: Exception) {
++            null
++        }
++    }
++
++    private fun loadAppNameCached(pkg: String): String {
++        val key = "$pkg:${context.resources.configuration.locales}"
++        appNameCache.get(key)?.let { return it }
++        return try {
++            context.packageManager
++                .getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0))
++                .toString()
++                .also { appNameCache.put(key, it) }
++        } catch (_: Exception) {
++            pkg
++        }
++    }
+ 
+     /**
+      * Keys that may still be shown. Cleared on removal and on dismiss so a late coalesce cannot
+@@ -494,20 +524,8 @@ constructor(
+ 
+                 if (lastMessage != null && isFromSelf(lastMessage, extras)) return
+ 
+-                val icon =
+-                    try {
+-                        context.packageManager.getApplicationIcon(pkg)
+-                    } catch (_: Exception) {
+-                        null
+-                    }
+-                val appName =
+-                    try {
+-                        context.packageManager
+-                            .getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0))
+-                            .toString()
+-                    } catch (_: Exception) {
+-                        pkg
+-                    }
++                val icon = loadAppIconCached(pkg)
++                val appName = loadAppNameCached(pkg)
+ 
+                 val allNotifActions = sbn.notification?.actions ?: emptyArray()
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java b/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java
+index 14439c532..03e9d3328 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java
+@@ -45,6 +45,7 @@ import android.text.TextUtils;
+ import android.util.FloatProperty;
+ import android.util.LayoutDirection;
+ import android.util.Log;
++import android.util.LruCache;
+ import android.util.Property;
+ import android.util.TypedValue;
+ import android.view.ViewDebug;
+@@ -503,7 +504,6 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
+         if (mNewIconStyle && isNotification() && icon != null
+                 && icon.pkg != null && !TextUtils.equals(icon.pkg, SYSUI_PKG)) {
+             try {
+-                StatusBarIcon appIcon = icon.clone();
+                 if (mPinkBeanIcons) {
+                     Drawable pinkBean = PinkBeanNotificationIcons.load(getContext(), icon.pkg);
+                     if (pinkBean != null) {
+@@ -511,8 +511,15 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
+                         return pinkBean;
+                     }
+                 }
++                Drawable cached = getCachedAppIcon(getContext(), icon.pkg);
++                if (cached != null) {
++                    return cached;
++                }
++                StatusBarIcon appIcon = icon.clone();
+                 appIcon.preloadedIcon = getContext().getPackageManager().getApplicationIcon(icon.pkg);
+-                return getIcon(getContext(), notifContext, appIcon);
++                Drawable resolved = getIcon(getContext(), notifContext, appIcon);
++                putCachedAppIcon(getContext(), icon.pkg, resolved);
++                return resolved;
+             } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                 // Fall back to the notification small icon.
+             }
+@@ -520,6 +527,30 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
+         return getIcon(getContext(), notifContext, icon);
+     }
+ 
++    private static final LruCache<String, Drawable.ConstantState> sAppIconCache =
++            new LruCache<>(64);
++
++    private static String appIconCacheKey(Context context, String pkg) {
++        Configuration cfg = context.getResources().getConfiguration();
++        return pkg + ":" + cfg.densityDpi + ":" + (cfg.uiMode & Configuration.UI_MODE_NIGHT_MASK);
++    }
++
++    @Nullable
++    private static Drawable getCachedAppIcon(Context context, String pkg) {
++        Drawable.ConstantState cs = sAppIconCache.get(appIconCacheKey(context, pkg));
++        return cs != null ? cs.newDrawable(context.getResources()).mutate() : null;
++    }
++
++    private static void putCachedAppIcon(Context context, String pkg, @Nullable Drawable drawable) {
++        if (drawable == null) {
++            return;
++        }
++        Drawable.ConstantState cs = drawable.getConstantState();
++        if (cs != null) {
++            sAppIconCache.put(appIconCacheKey(context, pkg), cs);
++        }
++    }
++
+     /**
+      * Returns the right icon to use for this item
+      *
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/icon/IconManager.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/icon/IconManager.kt
+index 387b9d122..41798f6ef 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/icon/IconManager.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/icon/IconManager.kt
+@@ -98,6 +98,7 @@ constructor(
+         ConcurrentHashMap<String, Job>()
+ 
+     private var attached = false
++    @Volatile private var cachedIconStyle: Pair<Boolean, Boolean>? = null
+ 
+     fun addIconsUpdateListener(listener: OnIconUpdateRequiredListener) {
+         onIconUpdateRequiredListeners += listener
+@@ -130,11 +131,13 @@ constructor(
+             settingsObserver,
+             UserHandle.USER_ALL,
+         )
++        cachedIconStyle = readColoredAndPinkBeanIconStyle(shadeContext.contentResolver)
+     }
+ 
+     private val settingsObserver =
+         object : ContentObserver(handler) {
+             override fun onChange(selfChange: Boolean) {
++                cachedIconStyle = readColoredAndPinkBeanIconStyle(shadeContext.contentResolver)
+                 for (entry in notifCollection.allNotifs) {
+                     updateIconsSafe(entry, forceUpdate = true)
+                 }
+@@ -164,6 +167,13 @@ constructor(
+      * Colored status bar icons and optional Pink Bean bundled PNGs (second is only true when
+      * colored is enabled and the Pink Bean setting is on).
+      */
++    private fun getColoredAndPinkBeanIconStyle(contentResolver: ContentResolver): Pair<Boolean, Boolean> {
++        cachedIconStyle?.let { return it }
++        return readColoredAndPinkBeanIconStyle(contentResolver).also {
++            if (attached) cachedIconStyle = it
++        }
++    }
++
+     private fun readColoredAndPinkBeanIconStyle(contentResolver: ContentResolver): Pair<Boolean, Boolean> {
+         val mode =
+             Settings.System.getIntForUser(
+@@ -217,7 +227,7 @@ constructor(
+             val sbIcon = iconBuilder.createIconView(entry, context)
+             sbIcon.scaleType = ImageView.ScaleType.CENTER_INSIDE
+             val (normalIconDescriptor, _) = getIconDescriptors(entry)
+-            val (iconStyle, pinkBean) = readColoredAndPinkBeanIconStyle(context.contentResolver)
++            val (iconStyle, pinkBean) = getColoredAndPinkBeanIconStyle(context.contentResolver)
+             setIcon(entry, normalIconDescriptor, sbIcon, iconStyle, pinkBean, /* forceUpdate = */ true)
+             return sbIcon
+         }
+@@ -248,7 +258,7 @@ constructor(
+             // Set the icon views' icons
+             val (normalIconDescriptor, sensitiveIconDescriptor) = getIconDescriptors(entry)
+ 
+-            val (iconStyle, pinkBean) = readColoredAndPinkBeanIconStyle(shadeContext.contentResolver)
++            val (iconStyle, pinkBean) = getColoredAndPinkBeanIconStyle(shadeContext.contentResolver)
+ 
+             try {
+                 if (
+@@ -284,7 +294,7 @@ constructor(
+             val notificationContentDescription =
+                 entry.sbn.notification?.let { iconBuilder.getIconContentDescription(it) }
+             iconView.setNotification(entry.sbn, notificationContentDescription)
+-            val (iconStyle, pinkBean) = readColoredAndPinkBeanIconStyle(shadeContext.contentResolver)
++            val (iconStyle, pinkBean) = getColoredAndPinkBeanIconStyle(shadeContext.contentResolver)
+             setIcon(entry, normalIconDescriptor, iconView, iconStyle, pinkBean, /* forceUpdate = */ true)
+         }
+ 
+@@ -317,7 +327,7 @@ constructor(
+             val notificationContentDescription =
+                 entry.sbn.notification?.let { iconBuilder.getIconContentDescription(it) }
+ 
+-            val (iconStyle, pinkBean) = readColoredAndPinkBeanIconStyle(shadeContext.contentResolver)
++            val (iconStyle, pinkBean) = getColoredAndPinkBeanIconStyle(shadeContext.contentResolver)
+ 
+             entry.icons.statusBarIcon?.let {
+                 it.setNotification(entry.sbn, notificationContentDescription)
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
+index 5f5ab4944..54e4f0a77 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/StatusBarIconTintHelper.java
+@@ -5,8 +5,12 @@
+ 
+ package com.android.systemui.statusbar.phone;
+ 
++import android.content.ContentResolver;
+ import android.content.Context;
++import android.database.ContentObserver;
+ import android.graphics.Color;
++import android.os.Handler;
++import android.os.Looper;
+ import android.os.UserHandle;
+ import android.provider.Settings;
+ import android.text.TextUtils;
+@@ -20,14 +24,63 @@ public final class StatusBarIconTintHelper {
+     public static final int MODE_CUSTOM = 2;
+ 
+     private static final int MODE_UNSET = -1;
++    private static final int CACHE_INVALID = Integer.MIN_VALUE;
+     /** Sentinel for Settings.System integer color when unset (ColorPicker uses int ARGB). */
+     private static final int CUSTOM_COLOR_UNSET = Integer.MIN_VALUE;
+ 
++    private static final Object sLock = new Object();
++    private static boolean sObserverRegistered = false;
++    private static volatile int sCachedMode = CACHE_INVALID;
++    private static volatile boolean sCustomColorCached = false;
++    private static volatile int sCachedCustomColor = Color.WHITE;
++
++    private static void ensureObserver(Context context) {
++        if (sObserverRegistered) {
++            return;
++        }
++        synchronized (sLock) {
++            if (sObserverRegistered) {
++                return;
++            }
++            Context appContext = context.getApplicationContext();
++            ContentResolver cr = (appContext != null ? appContext : context).getContentResolver();
++            if (cr == null) {
++                return;
++            }
++            ContentObserver observer = new ContentObserver(new Handler(Looper.getMainLooper())) {
++                @Override
++                public void onChange(boolean selfChange) {
++                    sCachedMode = CACHE_INVALID;
++                    sCustomColorCached = false;
++                }
++            };
++            try {
++                cr.registerContentObserver(
++                        Settings.System.getUriFor(Settings.System.STATUSBAR_ICON_TINT_MODE),
++                        false, observer, UserHandle.USER_ALL);
++                cr.registerContentObserver(
++                        Settings.System.getUriFor(Settings.System.TINT_STATUSBAR_ICONS_WITH_ACCENT),
++                        false, observer, UserHandle.USER_ALL);
++                cr.registerContentObserver(
++                        Settings.System.getUriFor(Settings.System.STATUSBAR_ICON_TINT_CUSTOM_COLOR),
++                        false, observer, UserHandle.USER_ALL);
++                sObserverRegistered = true;
++            } catch (RuntimeException ignored) {
++                // Fall back to direct reads in test environments without SettingsProvider.
++            }
++        }
++    }
++
+     /**
+      * Returns {@link #MODE_SYSTEM}, {@link #MODE_ACCENT}, or {@link #MODE_CUSTOM}. If the new
+      * setting was never written, falls back to {@link Settings.System#TINT_STATUSBAR_ICONS_WITH_ACCENT}.
+      */
+     public static int getMode(Context context) {
++        ensureObserver(context);
++        int cached = sCachedMode;
++        if (cached != CACHE_INVALID) {
++            return cached;
++        }
+         int mode = Settings.System.getIntForUser(
+                 context.getContentResolver(),
+                 Settings.System.STATUSBAR_ICON_TINT_MODE,
+@@ -39,7 +92,10 @@ public final class StatusBarIconTintHelper {
+                     Settings.System.TINT_STATUSBAR_ICONS_WITH_ACCENT,
+                     0,
+                     UserHandle.USER_CURRENT) == 1;
+-            return legacyAccent ? MODE_ACCENT : MODE_SYSTEM;
++            mode = legacyAccent ? MODE_ACCENT : MODE_SYSTEM;
++        }
++        if (sObserverRegistered) {
++            sCachedMode = mode;
+         }
+         return mode;
+     }
+@@ -49,25 +105,35 @@ public final class StatusBarIconTintHelper {
+      * and integer ARGB as stored by {@code ColorPickerSystemPreference}.
+      */
+     public static int getCustomColorArgb(Context context) {
++        ensureObserver(context);
++        if (sCustomColorCached) {
++            return sCachedCustomColor;
++        }
++        int color = Color.WHITE;
+         String raw = Settings.System.getStringForUser(
+                 context.getContentResolver(),
+                 Settings.System.STATUSBAR_ICON_TINT_CUSTOM_COLOR,
+                 UserHandle.USER_CURRENT);
+         if (!TextUtils.isEmpty(raw) && raw.startsWith("#")) {
+             try {
+-                return Color.parseColor(raw);
++                color = Color.parseColor(raw);
+             } catch (IllegalArgumentException e) {
+-                return Color.WHITE;
++                color = Color.WHITE;
++            }
++        } else {
++            int asInt = Settings.System.getIntForUser(
++                    context.getContentResolver(),
++                    Settings.System.STATUSBAR_ICON_TINT_CUSTOM_COLOR,
++                    CUSTOM_COLOR_UNSET,
++                    UserHandle.USER_CURRENT);
++            if (asInt != CUSTOM_COLOR_UNSET) {
++                color = asInt;
+             }
+         }
+-        int asInt = Settings.System.getIntForUser(
+-                context.getContentResolver(),
+-                Settings.System.STATUSBAR_ICON_TINT_CUSTOM_COLOR,
+-                CUSTOM_COLOR_UNSET,
+-                UserHandle.USER_CURRENT);
+-        if (asInt != CUSTOM_COLOR_UNSET) {
+-            return asInt;
++        if (sObserverRegistered) {
++            sCachedCustomColor = color;
++            sCustomColorCached = true;
+         }
+-        return Color.WHITE;
++        return color;
+     }
+ }
+-- 
+2.47.3
