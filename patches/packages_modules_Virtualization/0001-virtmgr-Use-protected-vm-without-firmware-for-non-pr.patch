@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Sun, 22 Nov 2026 13:01:00 +0700
+Subject: [PATCH] virtmgr: Use protected-vm-without-firmware for non-protected VMs on Gunyah
+
+On Qualcomm Gunyah 6.6 (SM8735/SM8750), gunyah_gup_setup_demand_paging()
+only registers VM_MEM_LEND memory bindings and Gunyah Stage-2/SCM maps
+VM_MEM_SHARE pages as non-executable RW. As a result, non-protected VMs
+(such as Android Linux Terminal and non-protected Microdroid) fail
+GH_VM_START with -ENODEV (GUNYAH_RM_ERROR_NORESOURCE).
+
+When running a non-protected VM without custom firmware on Gunyah, pass
+--protected-vm-without-firmware (plus --unmap-guest-memory-on-fork and a
+64 MiB swiotlb floor for virtio DMA) so guest RAM is lent via VM_MEM_LEND
+while keeping protectedVm=true strictly enforced through pvmfw.
+
+Signed-off-by: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+---
+ android/virtmgr/src/crosvm.rs | 21 +++++++++++++++++----
+ 1 file changed, 17 insertions(+), 4 deletions(-)
+
+diff --git a/android/virtmgr/src/crosvm.rs b/android/virtmgr/src/crosvm.rs
+index 00000000..11111111 100644
+--- a/android/virtmgr/src/crosvm.rs
++++ b/android/virtmgr/src/crosvm.rs
+@@ -276,7 +276,13 @@ impl CrosvmCommand {
+         if !context.config.protectedVm {
+             if let Some(custom_pvmfw) = &context.config.customPvmfw {
+                 let custom_pvmfw_fd = self.add_preserved_fd(custom_pvmfw.as_ref().try_clone()?);
+                 self.arg("--unprotected-vm-with-firmware").arg(&custom_pvmfw_fd);
++            } else if hypervisor_props::is_gunyah()? {
++                // Qualcomm Gunyah 6.6 only maps demand-paged executable guest RAM via
++                // VM_MEM_LEND; use --protected-vm-without-firmware (+ swiotlb) for
++                // non-protected VMs while keeping protectedVm strictly on pvmfw.
++                self.arg("--protected-vm-without-firmware");
++                self.arg("--unmap-guest-memory-on-fork");
+             }
+             return Ok(());
+         }
+@@ -738,17 +744,24 @@ impl CrosvmCommand {
+     }
+ 
+     fn get_swiotlb_mib(config: &aidl::VirtualMachineRawConfig) -> u32 {
+-        if !config.protectedVm {
++        let gunyah_unprotected =
++            !config.protectedVm && hypervisor_props::is_gunyah().unwrap_or(false);
++        if !config.protectedVm && !gunyah_unprotected {
+             0
+         } else if config.swiotlbMib > 0 {
+             config.swiotlbMib.try_into().unwrap()
+         } else {
+-            estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
++            let estimated = estimate_swiotlb_usage_mib(SwiotlbEstimateInputs {
+                 guest_page_size: 4096, // TODO: Use real page size.
+                 block_count: config.disks.len().try_into().unwrap(),
+                 console_count: 3,
+                 balloon: config.balloon,
+-            })
++            });
++            if gunyah_unprotected {
++                estimated.max(64)
++            } else {
++                estimated
++            }
+         }
+     }
+ 
+-- 
+2.47.3
