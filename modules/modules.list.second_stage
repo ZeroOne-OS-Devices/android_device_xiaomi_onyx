@@ -74,6 +74,7 @@ qti-fixed-regulator.ko
 qcom-amoled-regulator.ko
 qti-ocp-notifier.ko
 hvc_gunyah.ko
+gunyah_qcom.ko
 msm_geni_serial.ko
 rdbg.ko
 qcom_iommu_debug.ko
