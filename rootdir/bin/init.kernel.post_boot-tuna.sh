@@ -72,8 +72,12 @@ case "$variant" in
 		;;
 esac
 
-# set rq_affinity to 0 on ufs devices
+# set rq_affinity to 0 and disable iostats overhead on UFS devices
 for sd in /sys/block/sd*/queue/rq_affinity
+do
+	echo 0 > $sd
+done
+for sd in /sys/block/sd*/queue/iostats
 do
 	echo 0 > $sd
 done
