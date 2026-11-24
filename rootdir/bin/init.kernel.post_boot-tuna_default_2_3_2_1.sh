@@ -44,7 +44,7 @@ if [ -d /proc/sys/walt ]; then
 	echo 2 > /sys/devices/system/cpu/cpu5/core_ctl/min_partial_cpus
 	echo 60 > /sys/devices/system/cpu/cpu5/core_ctl/busy_up_thres
 	echo 30 > /sys/devices/system/cpu/cpu5/core_ctl/busy_down_thres
-	echo 100 > /sys/devices/system/cpu/cpu5/core_ctl/offline_delay_ms
+	echo 1000 > /sys/devices/system/cpu/cpu5/core_ctl/offline_delay_ms
 	echo 2 > /sys/devices/system/cpu/cpu5/core_ctl/task_thres
 	echo 1 1 > /sys/devices/system/cpu/cpu5/core_ctl/not_preferred
 	echo 0xE0 > /sys/devices/system/cpu/cpu5/core_ctl/nrrun_cpu_mask
@@ -56,7 +56,7 @@ if [ -d /proc/sys/walt ]; then
 	echo 0 > /sys/devices/system/cpu/cpu7/core_ctl/min_cpus
 	echo 60 > /sys/devices/system/cpu/cpu7/core_ctl/busy_up_thres
 	echo 30 > /sys/devices/system/cpu/cpu7/core_ctl/busy_down_thres
-	echo 100 > /sys/devices/system/cpu/cpu7/core_ctl/offline_delay_ms
+	echo 1000 > /sys/devices/system/cpu/cpu7/core_ctl/offline_delay_ms
 	echo 1 > /sys/devices/system/cpu/cpu7/core_ctl/task_thres
 	echo 1 > /sys/devices/system/cpu/cpu7/core_ctl/not_preferred
 	echo 0x80 > /sys/devices/system/cpu/cpu7/core_ctl/nrrun_cpu_mask
@@ -74,12 +74,13 @@ if [ -d /proc/sys/walt ]; then
 	echo 0x60 > /proc/sys/walt/sched_sbt_pause_cpus
 
 	# Setting b.L scheduler parameters
-	# Migrate Little->Gold-A early (85/75) for 120Hz responsiveness, while keeping
-	# partially-halted Titanium (90/80) and Prime (95/85) conservative for thermals.
-	echo 85 90 95 > /proc/sys/walt/sched_upmigrate
-	echo 75 80 85 > /proc/sys/walt/sched_downmigrate
-	echo 75 > /proc/sys/walt/sched_group_downmigrate
-	echo 85 > /proc/sys/walt/sched_group_upmigrate
+	# Migrate Little->Gold-A (80/70), Gold-A->Titanium (85/75), and Titanium->Prime (90/80)
+	# smoothly so heavy single/3-thread workloads (e.g. UE4 GameThread/RenderThread) do not
+	# stall waiting to cross 90-95% before stepping up.
+	echo 80 85 90 > /proc/sys/walt/sched_upmigrate
+	echo 70 75 80 > /proc/sys/walt/sched_downmigrate
+	echo 70 > /proc/sys/walt/sched_group_downmigrate
+	echo 80 > /proc/sys/walt/sched_group_upmigrate
 	echo 1 > /proc/sys/walt/sched_walt_rotate_big_tasks
 	echo 400000000 > /proc/sys/walt/sched_coloc_downmigrate_ns
 	echo 16000000 16000000 16000000 16000000 16000000 16000000 16000000 5000000 > /proc/sys/walt/sched_coloc_busy_hyst_cpu_ns
@@ -143,10 +144,12 @@ if [ -d /proc/sys/walt ]; then
 	echo 0 > /sys/devices/system/cpu/cpufreq/policy7/walt/down_rate_limit_us
 	echo 0 > /sys/devices/system/cpu/cpufreq/policy7/walt/up_rate_limit_us
 
+	# Enable WALT Predicted Load on Gold/Titanium/Prime to hold clocks steady across
+	# periodic game/UI frame sync intervals while keeping Silver idle-friendly.
 	echo 0 > /sys/devices/system/cpu/cpufreq/policy0/walt/pl
-	echo 0 > /sys/devices/system/cpu/cpufreq/policy2/walt/pl
-	echo 0 > /sys/devices/system/cpu/cpufreq/policy5/walt/pl
-	echo 0 > /sys/devices/system/cpu/cpufreq/policy7/walt/pl
+	echo 1 > /sys/devices/system/cpu/cpufreq/policy2/walt/pl
+	echo 1 > /sys/devices/system/cpu/cpufreq/policy5/walt/pl
+	echo 1 > /sys/devices/system/cpu/cpufreq/policy7/walt/pl
 
 	echo 614400 > /sys/devices/system/cpu/cpufreq/policy0/walt/rtg_boost_freq
 	echo 787200 > /sys/devices/system/cpu/cpufreq/policy2/walt/rtg_boost_freq

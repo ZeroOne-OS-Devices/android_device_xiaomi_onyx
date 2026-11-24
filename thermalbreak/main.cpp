@@ -87,14 +87,15 @@ static constexpr Tier kNormalPlusTiers[] = {
 static constexpr auto kTouchBurst = 1800ms;
 static constexpr auto kTouchBurstPlus = 2500ms;
 
-// The game profile (Performance mode) allows everything up to ~35 C, then 2208/2323/2400 MHz up
-// to 41 C and 1920..2073 MHz at 43 C. While a game is touched, lift it by the board temperature
-// for as long as it is touched.
+// The game profile (Performance mode: sconfig 18/19) allows full clocks up to 39 C board,
+// stepping down smoothly through 45 C while touched. Heavy Game (sconfig 20 / yuanshen) is
+// intentionally left untouched here because mi_thermald already keeps CPU & GPU unconstrained
+// up to 48 C — applying kGameTiers to scenario 20 would cap it downward.
 static constexpr Tier kGameTiers[] = {
-        {39000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
-        {41000, 2611200, "cpu2:2611200 cpu5:2611200 cpu7:2745600"},
-        {43000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
-        {45000, 2323200, "cpu2:2323200 cpu5:2323200 cpu7:2515200"},
+        {39000, 3014400, "cpu2:3014400 cpu5:2803200 cpu7:3206400"},
+        {41000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2956800"},
+        {43000, 2611200, "cpu2:2611200 cpu5:2515200 cpu7:2745600"},
+        {45000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
 };
 
 // Ultra Performance (Bypass Everything): unconstrained boost with no thermal throttle down
@@ -229,9 +230,13 @@ class Booster {
             if (sustainedTouch) return nullptr;
             tiers = kNormalPlusTiers;
             tempNode = skinTempNode();
-        } else if (scenario == "18" || scenario == "19" || scenario == "20") {
+        } else if (scenario == "18" || scenario == "19") {
             tiers = kGameTiers;
             tempNode = kBoardTempNode;
+        } else if (scenario == "20") {
+            // Heavy Game (yuanshen): mi_thermald already leaves CPU & GPU free up to 48 C;
+            // do not override with lower kGameTiers caps.
+            return nullptr;
         } else if (scenario == "6") {
             // Ultra Performance (Bypass Everything): Unconstrained max clocks
             tiers = kBypassTiers;
