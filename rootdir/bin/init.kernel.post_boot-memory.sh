@@ -184,7 +184,9 @@ function configure_memory_parameters() {
 		echo 1000 > /sys/kernel/mm/lru_gen/min_ttl_ms
 	fi
 
-	echo 60 > /proc/sys/vm/swappiness
+	# onyx: 40 keeps hot game anonymous working sets in 12 GB RAM instead of
+	# churning 4+ GB through ZRAM while 3+ GB page cache is still available.
+	echo 40 > /proc/sys/vm/swappiness
 
 	# Disable periodic kcompactd wakeups. We do not use THP, so having many
 	# huge pages is not as necessary.

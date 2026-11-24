@@ -3,8 +3,9 @@ type onyx_gameaffinity_exec, exec_type, vendor_file_type, file_type;
 
 init_daemon_domain(onyx_gameaffinity)
 
-# CPU capacities
+# CPU capacities and panel backlight brightness (screen-on check)
 r_dir_file(onyx_gameaffinity, sysfs_devices_system_cpu)
+r_dir_file(onyx_gameaffinity, vendor_sysfs_graphics)
 
 # The threads of the app in front (/dev/cpuset/top-app/tasks)
 allow onyx_gameaffinity cgroup:dir search;

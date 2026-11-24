@@ -87,7 +87,15 @@ static constexpr Tier kNormalPlusTiers[] = {
 static constexpr auto kTouchBurst = 1800ms;
 static constexpr auto kTouchBurstPlus = 2500ms;
 
-// The game profile (Performance mode: sconfig 18/19) allows full clocks up to 39 C board,
+// Balanced game profile (sconfig 19 / mgame): keeps thermals cool (~38-40.5 C) in the V/F
+// efficiency sweet spot while preventing normal-mode 1.47 GHz drops during gameplay.
+static constexpr Tier kBalancedGameTiers[] = {
+        {38500, 2611200, "cpu2:2611200 cpu5:2515200 cpu7:2745600"},
+        {40500, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2515200"},
+        {42000, 2208000, "cpu2:2208000 cpu5:2208000 cpu7:2284800"},
+};
+
+// The game profile (Performance mode: sconfig 18 / tgame) allows full clocks up to 39 C board,
 // stepping down smoothly through 45 C while touched. Heavy Game (sconfig 20 / yuanshen) is
 // intentionally left untouched here because mi_thermald already keeps CPU & GPU unconstrained
 // up to 48 C — applying kGameTiers to scenario 20 would cap it downward.
@@ -248,8 +256,11 @@ class Booster {
             if (sustainedTouch) return nullptr;
             tiers = kNormalPlusTiers;
             tempNode = skinTempNode();
-        } else if (scenario == "18" || scenario == "19") {
+        } else if (scenario == "18") {
             tiers = kGameTiers;
+            tempNode = kBoardTempNode;
+        } else if (scenario == "19") {
+            tiers = kBalancedGameTiers;
             tempNode = kBoardTempNode;
         } else if (scenario == "20") {
             // Heavy Game (yuanshen): mi_thermald already leaves CPU & GPU free up to 48 C;

@@ -189,7 +189,7 @@ echo 0 > /proc/sys/kernel/sched_util_clamp_min_rt_default
 # so unhalted big cores stay dedicated to foreground UI and games.
 echo 0-1 > /dev/cpuset/background/cpus
 echo 0-4 > /dev/cpuset/system-background/cpus
-for kcomp_pid in $(pgrep -f '^kcompressd'); do
+for kcomp_pid in $(pgrep '^kcompressd'); do
 	echo $kcomp_pid > /dev/cpuset/system-background/tasks 2>/dev/null
 done
 
