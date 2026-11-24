@@ -1,0 +1,8 @@
+# Windows NT synchronization primitive driver (/dev/ntsync) for Wine/Proton/Winlator
+allow {
+    untrusted_app_all
+    priv_app
+    platform_app
+    system_app
+    shell
+} vendor_ntsync_device:chr_file rw_file_perms;

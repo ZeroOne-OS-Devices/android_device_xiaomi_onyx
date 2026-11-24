@@ -185,9 +185,13 @@ fi
 # Reset the RT boost, which is 1024 (max) by default.
 echo 0 > /proc/sys/kernel/sched_util_clamp_min_rt_default
 
-# cpuset parameters
-echo 0-1 5-6 > /dev/cpuset/background/cpus
-echo 0-1 5-6 > /dev/cpuset/system-background/cpus
+# cpuset parameters: keep background/system-background off Titanium (cpu5-6) & Prime (cpu7)
+# so unhalted big cores stay dedicated to foreground UI and games.
+echo 0-1 > /dev/cpuset/background/cpus
+echo 0-4 > /dev/cpuset/system-background/cpus
+for kcomp_pid in $(pgrep -f '^kcompressd'); do
+	echo $kcomp_pid > /dev/cpuset/system-background/tasks 2>/dev/null
+done
 
 # configure bus-dcvs
 bus_dcvs="/sys/devices/system/cpu/bus_dcvs"

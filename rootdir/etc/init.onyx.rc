@@ -17,8 +17,9 @@ on early-init
     write /proc/sys/net/ipv4/tcp_slow_start_after_idle 0
 
 on init
-    # Initial uhid
+    # Initial uhid & ntsync
     chmod 0666 /dev/uhid
+    chmod 0666 /dev/ntsync
 
 on early-boot
     # Modem

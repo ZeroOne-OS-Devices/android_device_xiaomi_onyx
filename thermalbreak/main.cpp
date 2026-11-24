@@ -98,15 +98,16 @@ static constexpr Tier kGameTiers[] = {
         {45000, 2438400, "cpu2:2438400 cpu5:2438400 cpu7:2630400"},
 };
 
-// Ultra Performance (Bypass Everything): unconstrained boost with no thermal throttle down
+// Ultra Performance (Bypass Everything): unconstrained hardware max clocks
 static constexpr Tier kBypassTiers[] = {
-        {100000, 2803200, "cpu2:2803200 cpu5:2611200 cpu7:2841600"},
+        {100000, 3014400, "cpu2:3014400 cpu5:2803200 cpu7:3206400"},
 };
 
 // The boost is renewed every second while it is wanted, so it ends by itself within a few
 // seconds if this daemon dies.
 static constexpr int kBoostTimeMs = 3000;
 static constexpr auto kRenewInterval = 1s;
+static constexpr auto kScenarioCacheTtl = 1500ms;
 // WaitForProperty sometimes reports the end of LAUNCH only when its timeout runs out (measured
 // release after 54 ms or ~970 ms with a 1 s timeout), so it waits in short steps.
 static constexpr auto kPropertyPoll = 250ms;
@@ -140,6 +141,7 @@ class Booster {
         std::lock_guard<std::mutex> lock(mLock);
         if (*flag == active) return;
         *flag = active;
+        if (active) mScenarioReadTime = {};
         if (flag == &mTouch && active) mTouchStart = Clock::now();
         applyLocked();
     }
@@ -153,29 +155,45 @@ class Booster {
         return Clock::now() - mTouchStart >= burst;
     }
 
-    void applyLocked() {
-        std::string scenario;
-        if (mTouch || mLaunch) {
+    const std::string& readScenarioLocked(Clock::time_point now) {
+        if (mCachedScenario.empty() || now - mScenarioReadTime >= kScenarioCacheTtl) {
             std::string value;
             if (ReadFileToString(kScenarioNode, &value)) {
-                scenario = android::base::Trim(value);
+                mCachedScenario = android::base::Trim(value);
+                mScenarioReadTime = now;
             }
         }
+        return mCachedScenario;
+    }
+
+    void applyLocked() {
+        const auto now = Clock::now();
+        const std::string& scenario = (mTouch || mLaunch) ? readScenarioLocked(now) : kEmptyScenario;
         mSustained = sustainedLocked(scenario);
         const Tier* tier = (mTouch || mLaunch) ? pickTier(scenario, mLaunch, mSustained) : nullptr;
         // A boost sets the clusters to its targets, so it would lower limits that are higher
-        // (the game profile below ~36 C). Only start one where it lifts the gold cluster; while
-        // a boost runs, the limit read is its own.
-        if (tier && !mBoosting && currentGoldKHz() >= tier->goldKHz) tier = nullptr;
+        // (e.g. sconfig 18/19 before mi_thermald actually throttles). Only start one where it
+        // lifts the gold cluster; if temperature steps down our target tier while a boost is
+        // already active, release boost:0 for one cycle so mi_thermald's real ceiling can be
+        // re-sampled instead of clamping below it.
+        if (tier) {
+            if (!mBoosting && currentGoldKHz() >= tier->goldKHz) {
+                tier = nullptr;
+            } else if (mBoosting && tier->goldKHz < mBoostedGoldKHz) {
+                tier = nullptr;
+            }
+        }
         const char* limits = tier ? tier->limits : nullptr;
         if (limits) {
             write(android::base::StringPrintf("boost:1 time:%d %s", kBoostTimeMs, limits));
             mBoosting = true;
+            mBoostedGoldKHz = tier->goldKHz;
         } else if (mBoosting) {
             write("boost:0");
             mBoosting = false;
+            mBoostedGoldKHz = 0;
         }
-        mLastWrite = Clock::now();
+        mLastWrite = now;
     }
 
     static int currentGoldKHz() {
@@ -264,11 +282,16 @@ class Booster {
         }
     }
 
+    static inline const std::string kEmptyScenario;
+
     std::mutex mLock;
     bool mTouch = false;
     bool mLaunch = false;
     bool mBoosting = false;
     bool mSustained = false;
+    int mBoostedGoldKHz = 0;
+    std::string mCachedScenario;
+    Clock::time_point mScenarioReadTime;
     Clock::time_point mTouchStart;
     Clock::time_point mLastWrite;
 };

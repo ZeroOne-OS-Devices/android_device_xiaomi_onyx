@@ -35,6 +35,12 @@ bluetooth.profile.vcp.controller.enabled=true
 # with aptX Adaptive unless the user asks for LE Audio.
 persist.bluetooth.leaudio_dynamic_switcher.mode=disabled
 
+# Memory Management Daemon (ZRAM tiered zstd recompression for idle/huge pages)
+mmd.zram.recompression.enabled=true
+mmd.zram.recompression.algorithm=zstd
+mmd.zram.recompression.backoff_seconds=1800
+mmd.zram.recompression.min_idle_seconds=3600
+
 # RKPD
 remote_provisioning.enable_rkpd=true
 remote_provisioning.hostname=remoteprovisioning.googleapis.com

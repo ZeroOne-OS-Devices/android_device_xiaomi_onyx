@@ -13,3 +13,6 @@ type touchfeature_device, dev_type;
 
 # MiEvent
 type vendor_miev_device, dev_type;
+
+# NTSync
+type vendor_ntsync_device, dev_type;
