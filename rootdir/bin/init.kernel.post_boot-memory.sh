@@ -47,9 +47,13 @@ function configure_zram_parameters() {
 		let zRamSizeMB=6144
 	fi
 
-	# And enable lz4 zram compression for Go targets.
-	if [ "$low_ram" == "true" ]; then
+	# onyx: use fast lz4 for hot swapout and register zstd as secondary
+	# ZRAM_MULTI_COMP recompression algorithm for cold/idle pages.
+	if [ -f /sys/block/zram0/comp_algorithm ]; then
 		echo lz4 > /sys/block/zram0/comp_algorithm
+	fi
+	if [ -f /sys/block/zram0/recomp_algorithm ]; then
+		echo "algo=zstd priority=1" > /sys/block/zram0/recomp_algorithm
 	fi
 
 	if [ -f /sys/block/zram0/disksize ]; then
@@ -99,11 +103,18 @@ function configure_read_ahead_kb_values() {
 
 function configure_thp()
 {
-	## onyx: disable THP as stock HyperOS does to avoid 2MB allocation bloat
+	## onyx: disable 2MB THP as stock HyperOS does to avoid 2MB allocation bloat
 	## and periodic compaction stalls during 120Hz UI workloads.
 	echo never > /sys/kernel/mm/transparent_hugepage/enabled
 	# Prevent page faults on THP-elgible VMAs from causing reclaim or compaction
 	echo never > /sys/kernel/mm/transparent_hugepage/defrag
+
+	# onyx: enable 64KB mTHP (madvise) to leverage ARM64 CONT-PTE hardware
+	# TLB coalescing for ART/Scudo/WebView MADV_HUGEPAGE allocations without
+	# 2MB RAM bloat or compaction stalls.
+	if [ -f /sys/kernel/mm/transparent_hugepage/hugepages-64kB/enabled ]; then
+		echo madvise > /sys/kernel/mm/transparent_hugepage/hugepages-64kB/enabled
+	fi
 
 	## Goal is to make khugepaged as inert as possible using the below settings
 	# Prevent khugepaged from doing reclaim or compaction
