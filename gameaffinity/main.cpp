@@ -29,6 +29,7 @@
 #include <log/log.h>
 #include <sched.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -42,7 +43,11 @@
 using namespace std::chrono_literals;
 
 static constexpr char kTopAppTasks[] = "/dev/cpuset/top-app/tasks";
+static constexpr char kRootCpusetTasks[] = "/dev/cpuset/tasks";
 static constexpr char kBacklightBrightness[] = "/sys/class/backlight/panel0-backlight/brightness";
+// Xiaomi THP realtime worker priority (matches touch-main-loop and touch-frame-fi: PRI 89 = FIFO 49)
+static constexpr int kThpFifoPriority = 49;
+static constexpr int kThpMaxCpu = 4;
 static constexpr auto kScanPeriod = 2s;
 // After this many scans in a row that widened nothing, scan at kIdleScanPeriod instead
 static constexpr int kIdleScans = 5;
@@ -75,9 +80,10 @@ static int ReadCapacity(int cpu) {
     return capacity;
 }
 
-// The prime cores (highest capacity) and the cores a prime-bound thread may move to (everything
-// above the lowest capacity). Returns false where there is nothing to widen to.
-static bool ReadTopology(cpu_set_t* prime, cpu_set_t* big) {
+// The prime cores (highest capacity), the cores a prime-bound thread may move to (everything
+// above the lowest capacity), and the cores Xiaomi's THP daemon may run on (cpu0..kThpMaxCpu,
+// freeing it from the congested cpu0-1 background cpuset while keeping cpu5-7 for games).
+static bool ReadTopology(cpu_set_t* prime, cpu_set_t* big, cpu_set_t* thp) {
     int ncpus = static_cast<int>(sysconf(_SC_NPROCESSORS_CONF));
     if (ncpus <= 0 || ncpus > CPU_SETSIZE) return false;
     int capacity[CPU_SETSIZE];
@@ -90,11 +96,66 @@ static bool ReadTopology(cpu_set_t* prime, cpu_set_t* big) {
     }
     CPU_ZERO(prime);
     CPU_ZERO(big);
+    CPU_ZERO(thp);
     for (int cpu = 0; cpu < ncpus; cpu++) {
         if (capacity[cpu] == hi) CPU_SET(cpu, prime);
         if (capacity[cpu] > lo) CPU_SET(cpu, big);
+        if (cpu <= kThpMaxCpu) CPU_SET(cpu, thp);
     }
     return CPU_COUNT(big) > CPU_COUNT(prime);
+}
+
+static void TuneTouchDaemon(const cpu_set_t& thp, pid_t* mainTid, pid_t* timerTid) {
+    if (*mainTid > 0 && *timerTid > 0) {
+        cpu_set_t cur;
+        CPU_ZERO(&cur);
+        if (sched_getaffinity(*mainTid, sizeof(cur), &cur) == 0 &&
+            CPU_COUNT(&cur) > 2 &&
+            sched_getscheduler(*timerTid) == SCHED_FIFO) {
+            return;
+        }
+    }
+    FILE* tasks = fopen(kRootCpusetTasks, "re");
+    if (!tasks) return;
+    int tuned = 0;
+    pid_t foundMain = -1, foundTimer = -1;
+    pid_t tid;
+    while (fscanf(tasks, "%d", &tid) == 1) {
+        char path[64];
+        snprintf(path, sizeof(path), "/proc/%d/comm", tid);
+        FILE* cf = fopen(path, "re");
+        if (!cf) continue;
+        char comm[32] = {};
+        bool ok = fgets(comm, sizeof(comm), cf) != nullptr;
+        fclose(cf);
+        if (!ok) continue;
+        size_t len = strcspn(comm, "\r\n");
+        comm[len] = '\0';
+        if (strncmp(comm, "touch-", 6) != 0) continue;
+
+        cpu_set_t cur;
+        CPU_ZERO(&cur);
+        if (sched_getaffinity(tid, sizeof(cur), &cur) == 0 && !CPU_EQUAL(&cur, &thp)) {
+            if (sched_setaffinity(tid, sizeof(thp), &thp) == 0) tuned++;
+        }
+        if (strcmp(comm, "touch-main-loop") == 0) {
+            foundMain = tid;
+        } else if (strcmp(comm, "touch-timer-thr") == 0) {
+            if (sched_getscheduler(tid) != SCHED_FIFO) {
+                struct sched_param param = {};
+                param.sched_priority = kThpFifoPriority;
+                if (sched_setscheduler(tid, SCHED_FIFO, &param) == 0) tuned++;
+            }
+            if (sched_getscheduler(tid) == SCHED_FIFO) foundTimer = tid;
+        }
+    }
+    fclose(tasks);
+    if (foundMain > 0) *mainTid = foundMain;
+    if (foundTimer > 0) *timerTid = foundTimer;
+    if (tuned > 0) {
+        ALOGI("Tuned %d Xiaomi THP threads onto cpu0-%d (main=%d, timer=%d FIFO %d)",
+              tuned, kThpMaxCpu, *mainTid, *timerTid, kThpFifoPriority);
+    }
 }
 
 // Bound to the prime cores only: a non-empty mask with no CPU outside them
@@ -118,8 +179,8 @@ struct Thread {
 }  // namespace
 
 int main() {
-    cpu_set_t prime, big;
-    if (!ReadTopology(&prime, &big)) {
+    cpu_set_t prime, big, thp;
+    if (!ReadTopology(&prime, &big, &thp)) {
         // Exiting would make init start the service again every 5 s, for nothing
         ALOGI("No cores to widen the prime cores to, idling");
         for (;;) pause();
@@ -131,6 +192,8 @@ int main() {
     std::unordered_set<pid_t> seen, lastSeen;
     seen.reserve(256);
     lastSeen.reserve(256);
+    pid_t thpMainTid = -1, thpTimerTid = -1;
+    TuneTouchDaemon(thp, &thpMainTid, &thpTimerTid);
     int idleScans = 0;
     while (true) {
         if (!IsScreenOn()) {
@@ -138,6 +201,7 @@ int main() {
             continue;
         }
         std::this_thread::sleep_for(idleScans >= kIdleScans ? kIdleScanPeriod : kScanPeriod);
+        TuneTouchDaemon(thp, &thpMainTid, &thpTimerTid);
         FILE* tasks = fopen(kTopAppTasks, "re");
         if (!tasks) continue;
         seen.clear();

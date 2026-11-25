@@ -146,7 +146,10 @@ class HighTouchPollingRate : public BnHighTouchPollingRate {
 };
 
 int main() {
-    ABinderProcess_setThreadPoolMaxThreadCount(0);
+    // One binder pool thread in addition to the main thread so AIBinder_linkToDeath on
+    // ITouchFeature/default can always be delivered and cached cleanly by libbinder.
+    ABinderProcess_setThreadPoolMaxThreadCount(1);
+    ABinderProcess_startThreadPool();
 
     static TouchFeature touch;
 

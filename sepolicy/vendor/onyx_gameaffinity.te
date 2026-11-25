@@ -17,5 +17,12 @@ typeattribute onyx_gameaffinity mlstrustedsubject;
 allow onyx_gameaffinity appdomain:process { getsched setsched };
 allow onyx_gameaffinity self:capability sys_nice;
 
-# system_server keeps some threads in the top-app cpuset too; those are not ours to move
+# Widen [THP0] (vendor.xiaomi.hw.touchfeature-service) off congested cpu0-1 onto cpu0-4 and
+# elevate touch-timer-thr to SCHED_FIFO alongside touch-main-loop / touch-frame-fi.
+r_dir_file(onyx_gameaffinity, hal_touchfeature_xiaomi_default)
+allow onyx_gameaffinity hal_touchfeature_xiaomi_default:process { getsched setsched };
+
+# system_server keeps some threads in top-app, and /dev/cpuset/tasks holds other domains we skip
+dontaudit onyx_gameaffinity domain:dir search;
+dontaudit onyx_gameaffinity domain:file { getattr open read };
 dontaudit onyx_gameaffinity domain:process { getsched setsched };
