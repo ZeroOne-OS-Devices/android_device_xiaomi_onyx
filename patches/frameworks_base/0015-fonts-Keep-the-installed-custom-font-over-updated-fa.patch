@@ -1,20 +1,20 @@
-From 59b437c0f733bdb8c1e0abc789c46e6e2cf89b3b Mon Sep 17 00:00:00 2001
+From 21abdbaa6cfe395263ec1a93a3f03af4cdc572c4 Mon Sep 17 00:00:00 2001
 From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
 Date: Wed, 25 Nov 2026 16:18:14 +0700
 Subject: [PATCH] fonts: Keep the installed custom font over updated font
  families
 
-The custom font is prepended onto the preinstalled UI families, but the
-families from font updates (such as google-sans-text in /data/fonts) are
-added afterwards, and the latter definition of a name wins. With such
-updates installed, a custom font has no visible effect on the body and
-headline text.
+getSystemFontConfig() prepends the custom font onto the preinstalled UI
+font families, then appends the families from font updates in
+/data/fonts. The last definition of a family name wins, so an updated
+family such as google-sans-text replaces the one carrying the custom
+font, and the installed font never shows up in system text.
 
 Add the updated families first, then prepend the custom font onto the
 definition in effect for each UI family.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01XDsp9GvGuPnh35g3rUFeis
+Test: Install a .ttf from the Fonts menu on a device with updated
+      google-sans families; system text uses the installed font.
 ---
  .../graphics/fonts/UpdatableFontDir.java      | 34 ++++++++++++-------
  1 file changed, 21 insertions(+), 13 deletions(-)
