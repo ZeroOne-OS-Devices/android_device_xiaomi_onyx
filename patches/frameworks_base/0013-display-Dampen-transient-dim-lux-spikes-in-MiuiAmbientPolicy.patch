@@ -18,7 +18,7 @@ sustained bright environment or screen-off reset.
 Signed-off-by: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
 ---
  .../display/AutomaticBrightnessController.java | 65 +++++++++++++++++--
- 1 file changed, 60 insertions(+), 5 deletions(-)
+ 1 file changed, 61 insertions(+), 5 deletions(-)
 
 diff --git a/services/core/java/com/android/server/display/AutomaticBrightnessController.java b/services/core/java/com/android/server/display/AutomaticBrightnessController.java
 index 1111111..2222222 100644
@@ -77,7 +77,7 @@ index 1111111..2222222 100644
              }
              // The thresholds follow the front sensor even while the rear one sets the lux
              if (mainEvent || mUseSensor == MIUI_USE_MAIN_SENSOR) {
-@@ -2180,6 +2200,44 @@ public class AutomaticBrightnessController {
+@@ -2180,6 +2200,45 @@ public class AutomaticBrightnessController {
              }
          }
  
@@ -99,7 +99,8 @@ index 1111111..2222222 100644
 +                mLastBrightenFromDimTime = 0L;
 +                Slog.i(TAG, "MiuiAmbientPolicy: transient dim-lux spike detected (count="
 +                        + mTransientSpikeCount + "), extending brightening debounce");
-+            } else if (newLux > TRANSIENT_DIM_MAX_LUX * 2f) {
++            } else if (newLux > TRANSIENT_DIM_MAX_LUX * 2f
++                    && now - mLastBrightenFromDimTime > TRANSIENT_RETURN_WINDOW_MS) {
 +                mLastBrightenFromDimTime = 0L;
 +                mTransientSpikeCount = 0;
 +            }
@@ -122,7 +123,7 @@ index 1111111..2222222 100644
          // DualSensorPolicy#setAmbientLuxWhenInvalid(HANDLE_MAIN_LUX_EVENT)
          void initMainAmbientLux(float lux) {
              mMainSlowLux = lux;
-@@ -2287,8 +2343,7 @@ public class AutomaticBrightnessController {
+@@ -2287,8 +2344,7 @@ public class AutomaticBrightnessController {
              final float assistBrighteningThreshold = small
                      ? mAssistBrighteningSmallThreshold : mAssistBrighteningThreshold;
              long nextBrightenTransition = nextAssistBrighteningTransition(time,
@@ -132,7 +133,7 @@ index 1111111..2222222 100644
              long nextDarkenTransition = nextAssistDarkeningTransition(time);
              if ((mAssistSlowLux >= assistBrighteningThreshold
                      && mAssistFastLux >= assistBrighteningThreshold
-@@ -2307,7 +2362,7 @@ public class AutomaticBrightnessController {
+@@ -2307,7 +2363,7 @@ public class AutomaticBrightnessController {
                  }
                  updateAssistThresholds();
                  nextBrightenTransition = nextAssistBrighteningTransition(time,
