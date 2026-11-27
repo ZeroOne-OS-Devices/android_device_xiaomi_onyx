@@ -52,7 +52,11 @@ static constexpr auto kScanPeriod = 2s;
 // After this many scans in a row that widened nothing, scan at kIdleScanPeriod instead
 static constexpr int kIdleScans = 5;
 static constexpr auto kIdleScanPeriod = 10s;
-static constexpr auto kScreenOffScanPeriod = 60s;
+// How often a screen that is off is checked; the first scan after it turns on is right away
+static constexpr auto kScreenOffScanPeriod = 15s;
+// A full scan for the THP threads that does not find both (the daemon not started yet, or the
+// timer thread refused FIFO) is tried again only after this long, not on every scan
+static constexpr auto kThpRetryPeriod = 60s;
 // This many threads in front that the last scan did not see (an app or a game scene starting)
 // bring the scans back to kScanPeriod
 static constexpr size_t kNewThreadsForFastScan = 8;
@@ -106,6 +110,7 @@ static bool ReadTopology(cpu_set_t* prime, cpu_set_t* big, cpu_set_t* thp) {
 }
 
 static void TuneTouchDaemon(const cpu_set_t& thp, pid_t* mainTid, pid_t* timerTid) {
+    static std::chrono::steady_clock::time_point nextFullScan;
     if (*mainTid > 0 && *timerTid > 0) {
         cpu_set_t cur;
         CPU_ZERO(&cur);
@@ -115,6 +120,8 @@ static void TuneTouchDaemon(const cpu_set_t& thp, pid_t* mainTid, pid_t* timerTi
             return;
         }
     }
+    const auto now = std::chrono::steady_clock::now();
+    if (now < nextFullScan) return;
     FILE* tasks = fopen(kRootCpusetTasks, "re");
     if (!tasks) return;
     int tuned = 0;
@@ -152,6 +159,8 @@ static void TuneTouchDaemon(const cpu_set_t& thp, pid_t* mainTid, pid_t* timerTi
     fclose(tasks);
     if (foundMain > 0) *mainTid = foundMain;
     if (foundTimer > 0) *timerTid = foundTimer;
+    nextFullScan = (foundMain > 0 && foundTimer > 0) ? std::chrono::steady_clock::time_point{}
+                                                     : now + kThpRetryPeriod;
     if (tuned > 0) {
         ALOGI("Tuned %d Xiaomi THP threads onto cpu0-%d (main=%d, timer=%d FIFO %d)",
               tuned, kThpMaxCpu, *mainTid, *timerTid, kThpFifoPriority);
@@ -195,12 +204,20 @@ int main() {
     pid_t thpMainTid = -1, thpTimerTid = -1;
     TuneTouchDaemon(thp, &thpMainTid, &thpTimerTid);
     int idleScans = 0;
+    bool screenOff = false;
     while (true) {
         if (!IsScreenOn()) {
+            screenOff = true;
             std::this_thread::sleep_for(kScreenOffScanPeriod);
             continue;
         }
-        std::this_thread::sleep_for(idleScans >= kIdleScans ? kIdleScanPeriod : kScanPeriod);
+        if (screenOff) {
+            // Just turned on: scan now and at the fast period, threads may have been bound again
+            screenOff = false;
+            idleScans = 0;
+        } else {
+            std::this_thread::sleep_for(idleScans >= kIdleScans ? kIdleScanPeriod : kScanPeriod);
+        }
         TuneTouchDaemon(thp, &thpMainTid, &thpTimerTid);
         FILE* tasks = fopen(kTopAppTasks, "re");
         if (!tasks) continue;
