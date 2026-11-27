@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Sat, 28 Nov 2026 05:00:00 +0700
+Subject: [PATCH] Settings: Add a switch for blurred heads-up notifications
+
+SystemUI gives heads-up notifications the frosted background of the
+shade's rows while Settings.System.HEADS_UP_BLUR is on (the default).
+Put the switch on the window blur page, under the blur switch, and
+lock it while window blurs are off.
+---
+diff --git a/res-derp/values/strings.xml b/res-derp/values/strings.xml
+--- a/res-derp/values/strings.xml
++++ b/res-derp/values/strings.xml
+@@ -33,4 +33,6 @@
+     <string name="blur_intensity_value">%1$d%%</string>
+     <string name="blur_settings_summary_on">On (%1$d%%)</string>
+     <string name="blur_settings_summary_off">Off</string>
++    <string name="heads_up_blur_title">Blur heads-up notifications</string>
++    <string name="heads_up_blur_summary">Give pop-up notifications the same frosted background as the notification shade</string>
+ </resources>
+diff --git a/src/com/android/settings/display/BlurSettings.kt b/src/com/android/settings/display/BlurSettings.kt
+--- a/src/com/android/settings/display/BlurSettings.kt
++++ b/src/com/android/settings/display/BlurSettings.kt
+@@ -121,6 +121,10 @@
+             )
+         }
+ 
++        var headsUpBlur by remember {
++            mutableStateOf(Settings.System.getInt(cr, Settings.System.HEADS_UP_BLUR, 1) != 0)
++        }
++
+         var blurIntensity by remember {
+             mutableFloatStateOf(
+                 Settings.System.getInt(cr, Settings.System.BLUR_INTENSITY, DEFAULT_BLUR_INTENSITY)
+@@ -159,6 +163,27 @@
+                                 )
+                             }
+                         }
++                    )
++                }
++
++                item {
++                    val headsUpBlurTitle = stringResource(R.string.heads_up_blur_title)
++                    val headsUpBlurSummary = stringResource(R.string.heads_up_blur_summary)
++                    SwitchPreference(
++                        object : SwitchPreferenceModel {
++                            override val title = headsUpBlurTitle
++                            override val summary = { headsUpBlurSummary }
++                            override val checked = { headsUpBlur }
++                            override val changeable = { blursEnabled }
++                            override val onCheckedChange: (Boolean) -> Unit = { newValue ->
++                                headsUpBlur = newValue
++                                Settings.System.putInt(
++                                    cr,
++                                    Settings.System.HEADS_UP_BLUR,
++                                    if (newValue) 1 else 0,
++                                )
++                            }
++                        }
+                     )
+                 }
+ 
+-- 
+2.43.0
