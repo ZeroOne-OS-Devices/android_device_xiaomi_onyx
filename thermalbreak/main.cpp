@@ -137,8 +137,11 @@ class Booster {
         if (!mTouch && !mLaunch) return;
         const auto now = Clock::now();
         const bool needRenew = now - mLastWrite >= kRenewInterval;
+        // Only where a long touch actually ends the boost: in the game scenarios it never does,
+        // and checking there would apply on every touch batch (20 times a second).
         const bool maybeSustained = !mSustained && mTouch && !mLaunch &&
-                                    now - mTouchStart >= kTouchBurst;
+                                    canSustain(mCachedScenario) &&
+                                    now - mTouchStart >= touchBurst(mCachedScenario);
         if (needRenew || maybeSustained) {
             applyLocked();
         }
@@ -154,13 +157,18 @@ class Booster {
         applyLocked();
     }
 
+    // The scenarios where a touch that goes on past its burst is no longer boosted.
+    static bool canSustain(const std::string& scenario) {
+        return scenario == "0" || scenario == "50";
+    }
+
+    static std::chrono::milliseconds touchBurst(const std::string& scenario) {
+        return scenario == "50" ? kTouchBurstPlus : kTouchBurst;
+    }
+
     bool sustainedLocked(const std::string& scenario) const {
-        if (!mTouch || mLaunch) return false;
-        if (scenario == "6" || scenario == "18" || scenario == "19" || scenario == "20") {
-            return false;
-        }
-        const auto burst = (scenario == "50") ? kTouchBurstPlus : kTouchBurst;
-        return Clock::now() - mTouchStart >= burst;
+        if (!mTouch || mLaunch || !canSustain(scenario)) return false;
+        return Clock::now() - mTouchStart >= touchBurst(scenario);
     }
 
     const std::string& readScenarioLocked(Clock::time_point now) {
