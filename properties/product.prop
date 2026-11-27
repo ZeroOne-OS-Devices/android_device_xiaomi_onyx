@@ -35,7 +35,15 @@ bluetooth.profile.vcp.controller.enabled=true
 # with aptX Adaptive unless the user asks for LE Audio.
 persist.bluetooth.leaudio_dynamic_switcher.mode=disabled
 
-# Memory Management Daemon (ZRAM tiered zstd recompression for idle/huge pages)
+# Memory Management Daemon: sets ZRAM up at boot_completed (6 GiB lz4, the size and
+# priority init.kernel.post_boot-memory.sh used) and recompresses idle/huge pages with
+# zstd. mmd_setup returns before anything when mmd.zram.enabled is not true, and mmd
+# itself only starts once mmd_setup is done. No writeback to a backing file on /data.
+mmd.zram.enabled=true
+mmd.zram.size=6442450944
+mmd.zram.comp_algorithm=lz4
+mmd.zram.device_priority=32758
+mmd.zram.writeback.enabled=false
 mmd.zram.recompression.enabled=true
 mmd.zram.recompression.algorithm=zstd
 mmd.zram.recompression.backoff_seconds=1800

@@ -76,6 +76,16 @@ function configure_zram_parameters() {
 	fi
 }
 
+# mmd sets ZRAM up at boot_completed (mmd.zram.* in product.prop); doing it here as well
+# raced it. Only if ZRAM is still not initialized a minute later (mmd disabled or failed)
+# set it up here, so the device never runs without swap.
+function configure_zram_fallback() {
+	sleep 60
+	if [ -f /sys/block/zram0/disksize ] && [ "$(cat /sys/block/zram0/disksize)" = "0" ]; then
+		configure_zram_parameters
+	fi
+}
+
 function configure_read_ahead_kb_values() {
 	MemTotalStr=`cat /proc/meminfo | grep MemTotal`
 	MemTotal=${MemTotalStr:16:8}
@@ -169,7 +179,6 @@ function configure_min_free_kbytes()
 function configure_memory_parameters() {
 	# Set Memory parameters.
 
-	configure_zram_parameters
 	configure_read_ahead_kb_values
 	configure_thp
 	# Enabling or disabling thp will reset the value of min_free_kbytes
@@ -199,5 +208,8 @@ function configure_memory_parameters() {
 	if [ -f /sys/class/kgsl/kgsl/max_reclaim_limit ]; then
 		echo 51200 > /sys/class/kgsl/kgsl/max_reclaim_limit
 	fi
+
+	# Last, as it waits: the settings above apply right away.
+	configure_zram_fallback
 }
 configure_memory_parameters
