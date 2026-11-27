@@ -64,8 +64,8 @@ index 672b47a4..18f8b28c 100644
 +    // RampRateController#getTime: where on the curve a brightness of this many nits is
 +    private static float getMiuiDarkenTime(float nits) {
 +        final int index = getMiuiDarkenIndex(nits);
-+        return Math.abs((float) (Math.log(nits / MIUI_DARKEN_A[index])
-+                / Math.log(MIUI_DARKEN_B[index]) / MIUI_DARKEN_TIME_SCALE));
++        return (float) (Math.log(nits / MIUI_DARKEN_A[index])
++                / Math.log(MIUI_DARKEN_B[index]) / MIUI_DARKEN_TIME_SCALE);
 +    }
 +
 +    /**
