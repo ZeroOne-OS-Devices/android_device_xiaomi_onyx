@@ -4,12 +4,8 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <!-- The OTA list: onyx/ZeroOne/17/ota/ota.json in github.com/fakhrads/fakhrads-builds.
-         {device} becomes ro.zeroone.device (onyx). The Updater only follows https and does not
-         follow redirects for this list, which raw.githubusercontent.com does not make. -->
-    <string name="updater_server_url" translatable="false">https://raw.githubusercontent.com/fakhrads/fakhrads-builds/main/{device}/ZeroOne/17/ota/ota.json</string>
-    <!-- Maintainer, device name and support group shown in the Updater -->
-    <string name="device_info_url" translatable="false">https://raw.githubusercontent.com/fakhrads/fakhrads-builds/main/onyx/ZeroOne/17/device-info.json</string>
+    <!-- updater_server_url and device_info_url are not overridden: the ZeroOne Updater's defaults read
+         github.com/ZeroOne-Android/OTA (zero-17/{device}.json and zero-17/info/device-info.json). -->
     <string name="menu_changelog_url" translatable="false">https://github.com/fakhrads/fakhrads-builds/tree/main/<xliff:g id="device_name">%1$s</xliff:g>/ZeroOne/17</string>
     <string name="menu_downloads_url" translatable="false">https://sourceforge.net/projects/fakhrads-builds/files/<xliff:g id="device_name">%1$s</xliff:g>/ZeroOne/17/</string>
     <string name="header_download_url" translatable="false">https://sourceforge.net/projects/fakhrads-builds/files/onyx/ZeroOne/17/</string>
