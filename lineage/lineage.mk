@@ -19,7 +19,7 @@ PRODUCT_PACKAGES += \
     LineageSDKOverlayOnyx \
     LineageSDKOverlayOnyxCN \
     LineageSettingsOverlayOnyx \
-    DerpUpdaterOverlayOnyx
+    ZeroOneUpdaterOverlayOnyx
 
 # Parts (built on the Lineage Settings resources)
 PRODUCT_PACKAGES += \

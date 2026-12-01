@@ -6,6 +6,6 @@
 // Device links of the Updater (org.lineageos.updater): changelog, downloads and bug reports. The
 // OTA list itself is the Updater's default, github.com/ZeroOne-Android/OTA.
 runtime_resource_overlay {
-    name: "DerpUpdaterOverlayOnyx",
+    name: "ZeroOneUpdaterOverlayOnyx",
     system_ext_specific: true,
 }

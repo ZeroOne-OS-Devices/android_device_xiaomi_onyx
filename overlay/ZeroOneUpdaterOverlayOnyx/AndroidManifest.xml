@@ -4,7 +4,7 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-          package="org.derpfest.updater.onyx">
+          package="org.zeroone.updater.onyx">
     <overlay android:targetPackage="org.lineageos.updater"
              android:isStatic="true"
              android:priority="1000" />
