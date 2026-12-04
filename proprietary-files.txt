@@ -1,4 +1,4 @@
-# All unpinned blobs below are extracted from onyx OS3.0.303.0.WOLMIXM
+# All unpinned blobs below are extracted from onyx OS4.0.2.0.XOLMIXM
 
 # ACDB
 odm/etc/acdbdata/Fluence/Fluence_acdb_cal.acdb
@@ -353,15 +353,16 @@ odm/etc/camera/NGT_compressed.bin
 odm/etc/camera/SensePR_scene_configs.json
 odm/etc/camera/TStools_default_param.json
 odm/etc/camera/Version.txt
-odm/etc/camera/af_class_all.dlc
-odm/etc/camera/af_class_human.dlc
-odm/etc/camera/af_classify.dlc
-odm/etc/camera/af_detect_1st.dlc
-odm/etc/camera/af_detect_2nd.dlc
-odm/etc/camera/af_detect_3rd.dlc
-odm/etc/camera/af_saliency.dlc
-odm/etc/camera/af_track_backbone.dlc
-odm/etc/camera/af_track_head.dlc
+odm/etc/camera/af_class_all.minn
+odm/etc/camera/af_class_human.minn
+odm/etc/camera/af_classify.minn
+odm/etc/camera/af_detect_1st.minn
+odm/etc/camera/af_detect_2nd.minn
+odm/etc/camera/af_detect_3rd.minn
+odm/etc/camera/af_saliency.minn
+odm/etc/camera/auto_focus_stark_search.minn
+odm/etc/camera/auto_focus_stark_template.minn
+odm/etc/camera/cameraopt_reclaim.json
 odm/etc/camera/ailab_modules/body_classifier.dlc
 odm/etc/camera/ailab_modules/body_landmarker.dlc
 odm/etc/camera/ailab_modules/eye_classifier.dlc
@@ -1740,9 +1741,7 @@ vendor/lib64/liboischannel.so
 vendor/lib64/libopencv.so
 vendor/lib64/libopencv3a.so
 vendor/lib64/libopencv_core.so
-vendor/lib64/libopencv_core_se.so
 vendor/lib64/libopencv_imgproc.so
-vendor/lib64/libopencv_imgproc_se.so
 vendor/lib64/libopestriping.so
 vendor/lib64/libos.so
 vendor/lib64/libpostprocinfo.so
@@ -2049,12 +2048,6 @@ vendor/lib64/camera/com.qti.sensormodule.qti_tpg1_sm7750_dummy.bin
 vendor/lib64/camera/com.qti.sensorsocmap.socid_map.bin
 
 # Camera sensors - CN - OS3.0.7.0.WOLCNXM
-odm/lib64/camera/com.qti.tuned.onyx_sunny_ov08f_ultra_ii.bin|8100eae78ed46894051841d3e4e00d714fb69584
-odm/lib64/camera/com.qti.tuned.onyx_sunny_ov20b40_front_ii.bin|bf925a5330a2e75aa919a9f59e71f75a1f7ad562
-odm/lib64/camera/com.qti.tuned.onyx_aac_imx882_wide_ii.bin|42b7337df3b6e81cbf247b82e375ad624ed80e0e
-odm/lib64/camera/com.qti.sensormodule.onyx_sunny_ov08f_ultra_ii.bin|50312791f789472c32fdf015a2a3fe107ad2e73c
-odm/lib64/camera/com.qti.sensormodule.onyx_sunny_ov20b40_front_ii.bin|c27c6b4dfed9f99b5d68aa3519a4948fd9fc51a0
-odm/lib64/camera/com.qti.sensormodule.onyx_aac_imx882_wide_ii.bin|a7744a5e6b25b97185495a6dc67b0fbc9a0b97a0
 
 # Charger
 vendor/bin/batterysecret
@@ -2165,7 +2158,7 @@ vendor/lib64/vendor.qti.hardware.qseecom@1.0.so
 
 # DRM Widevine
 odm/lib64/libwvkeybox.so
-vendor/apex/com.google.android.widevine.nonupdatable.apex
+vendor/apex/com.google.android.widevine.lazy.apex
 vendor/lib64/liboemcrypto.so
 vendor/lib64/libtrustedapploader.so
 
@@ -2466,16 +2459,6 @@ odm/etc/disp0/mdss_dsi_o10u_42_02_0a_dsc_vid/mi_gc_0.txt
 odm/etc/disp0/mdss_dsi_o10u_42_02_0a_dsc_vid/mi_gc_1.txt
 odm/etc/disp0/mdss_dsi_o10u_42_02_0a_dsc_vid/mi_gc_2.txt
 odm/etc/disp0/mdss_dsi_o10u_42_02_0a_dsc_vid/mi_gc_3.txt
-vendor/etc/display/sm8750_sr_1x_y1280x720.dlc
-vendor/etc/display/sm8750_sr_1x_y544x960.dlc
-vendor/etc/display/sm8750_sr_1x_y720x1280.dlc
-vendor/etc/display/sm8750_sr_1x_y960x544.dlc
-vendor/etc/display/sm8750_sr_2x_y1280x720.dlc
-vendor/etc/display/sm8750_sr_2x_y544x960.dlc
-vendor/etc/display/sm8750_sr_2x_y720x1280.dlc
-vendor/etc/display/sm8750_sr_2x_y960x544.dlc
-vendor/etc/display/sm8750_sr_3x_y384x640.dlc
-vendor/etc/display/sm8750_sr_3x_y640x384.dlc
 
 # Dolby
 odm/etc/dolby/dax-default-spatializer.xml
@@ -2572,7 +2555,6 @@ vendor/lib64/libloc_core.so
 vendor/lib64/libloc_eng_hub.so
 vendor/lib64/libloc_mq_client.so
 vendor/lib64/libloc_qwes_iface.so
-vendor/lib64/libloc_ril_client.so
 vendor/lib64/libloc_socket.so
 vendor/lib64/libloc_util.so
 vendor/lib64/liblocation_api.so
@@ -2752,11 +2734,8 @@ vendor/lib64/libsn220u_fw.so
 vendor/etc/public.libraries.txt
 
 # Neural networks
-vendor/data/model/seg_quantized.serialized.8750.pertensor_512_cls3r.bin
 vendor/etc/ASR_binary/Whisper/libQnnHtpV79Skel.so
 vendor/etc/ASR_binary/Whisper/speech_float.eai
-vendor/etc/decoder.serialized.8750.O3.bin
-vendor/etc/encoder.serialized.8750.O3.bin
 vendor/lib64/libQnnChrometraceProfilingReader.so
 vendor/lib64/libQnnCpu.so
 vendor/lib64/libQnnDsp.so
@@ -2783,7 +2762,6 @@ vendor/lib64/libQnnLpaiNetRunExtensions.so
 vendor/lib64/libQnnModelDlc.so
 vendor/lib64/libQnnSaver.so
 vendor/lib64/libQnnSystem.so
-vendor/lib64/libSEGModel.so
 
 # Peripheral manager
 vendor/bin/pm-proxy
@@ -2830,18 +2808,10 @@ vendor/bin/init.qti.qcv.sh
 vendor/etc/init/init.qti.qcv.rc
 
 # QESDK
-system_ext/app/FrameworksUtilsSysService/FrameworksUtilsSysService.apk
 system_ext/etc/vintf/manifest/vendor.qti.qesdsys.service.xml
 system_ext/lib64/libqesdk_ndk_platform.qti.so
-vendor/bin/qesdk-manager
-vendor/bin/qesdk-secmanager
 vendor/bin/snapdragon_services
-vendor/etc/init/qesdk-manager.rc
-vendor/etc/init/qesdk-secmanager.rc
 vendor/etc/init/snapdragon_services.rc
-vendor/etc/seccomp_policy/qesdk.policy
-vendor/etc/seccomp_policy/qesdksec.policy
-vendor/etc/vintf/manifest/qesdk-manager.xml
 vendor/etc/vintf/manifest/snapdragon_services.xml
 vendor/lib64/liblocation_qesdk.so
 vendor/lib64/libqesdk2_0.so
@@ -2920,8 +2890,7 @@ product/framework/uimgbalibrary.jar
 product/framework/uimgbamanagerlibrary.jar
 product/framework/uimservicelibrary.jar
 system/etc/sysconfig/qti_whitelist.xml
-system_ext/app/AtFwd2/AtFwd2.apk
-system_ext/app/QtiTelephonyService/QtiTelephonyService.apk
+system_ext/app/atfwd/atfwd.apk
 system_ext/etc/permissions/qcrilhook.xml
 system_ext/etc/permissions/qti_permissions.xml
 system_ext/etc/permissions/telephony_system-ext_privapp-permissions-qti.xml
@@ -2947,7 +2916,6 @@ system_ext/lib64/lib-imsvideocodec.so
 system_ext/lib64/lib-imsvt.so
 system_ext/lib64/lib-imsvtextutils.so
 system_ext/lib64/lib-imsvtutils.so
-system_ext/lib64/libimscamera_jni.so;SYMLINK=system_ext/priv-app/ims/lib/arm64/libimscamera_jni.so
 system_ext/lib64/libimsmedia_jni.so;SYMLINK=system_ext/priv-app/ims/lib/arm64/libimsmedia_jni.so
 system_ext/lib64/vendor.qti.ImsRtpService-V1-ndk.so
 system_ext/lib64/vendor.qti.ImsRtpService-V2-ndk.so
