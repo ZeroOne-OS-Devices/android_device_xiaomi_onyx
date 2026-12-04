@@ -1623,6 +1623,7 @@ vendor/lib64/hw/com.qti.chi.offline.so
 vendor/lib64/hw/com.qti.chi.override.so
 vendor/lib64/immunesystem.db.sqlite3.so
 vendor/lib64/libAF.so
+vendor/lib64/libauto_focus_stark.so
 vendor/lib64/libDISAlgos.so
 vendor/lib64/libDlhookDumpStates.so
 vendor/lib64/libFS.so
@@ -2273,6 +2274,8 @@ vendor/lib64/libqservice.so
 vendor/lib64/libsdm-brightnessaware-parser.so
 vendor/lib64/libsdmclient.so
 vendor/lib64/libsdmcore.so
+odm/lib64/libframemasterintf.so
+odm/lib64/vendor.xiaomi.hardware.framemaster-V1-ndk.so
 vendor/lib64/libsdmdal.so
 vendor/lib64/libsdmutils.so
 vendor/lib64/libsnapdragoncolor-manager.so
@@ -2328,6 +2331,7 @@ product/etc/displayconfig/display_id_4630947258895476883.xml:vendor/etc/displayc
 
 # Displayfeature
 odm/lib64/hw/displayfeature.default.so
+odm/lib64/libdynamicelvss.so
 odm/lib64/libMiDispDevManager.so
 odm/lib64/libadaptivehdr.so
 odm/lib64/libcolortempmode.so
