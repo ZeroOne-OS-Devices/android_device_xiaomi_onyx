@@ -731,4 +731,7 @@
 
     <!-- Send BoostFramework's hints to perfd (DerpFest, vendor/xiaomi/onyx-perf) -->
     <bool name="config_supportsBoostFramework">true</bool>
+    <!-- Haptic feedback types mapped to HyperOS's waveforms (configs/vibrator) -->
+    <string name="config_hapticFeedbackCustomizationFile" translatable="false">/vendor/etc/haptic_feedback_customization.xml</string>
+
 </resources>

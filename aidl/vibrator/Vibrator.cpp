@@ -131,6 +131,10 @@ static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive)
 // odm build.prop: sys.haptic.long.press=0 and sys.haptic.alert=8.
 static constexpr int16_t kWaveLongPress = 0;
 static constexpr int16_t kWaveAlert = 8;
+// The haptic feedback customization (configs/vibrator) sends keyboard keys as TEXTURE_TICK
+// and toggles as POP: sys.haptic.keyboard=7 and sys.haptic.switch=9.
+static constexpr int16_t kWaveKeyboard = 7;
+static constexpr int16_t kWaveSwitch = 9;
 
 static int16_t effectWave(Effect effect) {
     switch (effect) {
@@ -140,9 +144,12 @@ static int16_t effectWave(Effect effect) {
             return kWaveAlert;
         case Effect::THUD:
             return kWaveHeavy;
+        case Effect::TEXTURE_TICK:
+            return kWaveKeyboard;
+        case Effect::POP:
+            return kWaveSwitch;
         case Effect::CLICK:
         case Effect::TICK:
-        case Effect::POP:
             return kWaveTick;
         default:
             return static_cast<int16_t>(effect);
@@ -396,7 +403,8 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
 
 ndk::ScopedAStatus Vibrator::getSupportedEffects(std::vector<Effect>* _aidl_return) {
     *_aidl_return = {Effect::CLICK, Effect::DOUBLE_CLICK, Effect::TICK,
-                     Effect::THUD,  Effect::POP,          Effect::HEAVY_CLICK};
+                     Effect::THUD,  Effect::POP,          Effect::HEAVY_CLICK,
+                     Effect::TEXTURE_TICK};
     return ndk::ScopedAStatus::ok();
 }
 
