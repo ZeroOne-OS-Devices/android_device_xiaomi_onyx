@@ -92,6 +92,7 @@ blob_fixups: blob_fixups_user_type = {
         'odm/lib64/libhistprocess.so',
         'odm/lib64/libmiBrightness.so',
         'odm/lib64/libmiSensorCtrl.so',
+        'odm/lib64/libdynamicelvss.so',
         'odm/lib64/libpaperMode.so',
         'odm/lib64/librhytheyecare.so',
         'odm/lib64/libsdr2hdr.so',
