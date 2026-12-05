@@ -127,8 +127,17 @@ static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive)
 // The effects are waveforms 0..5 in Effect order, except CLICK, TICK and POP, which play the
 // tick waveform, and THUD, which plays the heavy click (chosen by feel: Gboard plays THUD for
 // every key).
+// HEAVY_CLICK (long press) and DOUBLE_CLICK (reject, alerts) follow HyperOS's own table in
+// odm build.prop: sys.haptic.long.press=0 and sys.haptic.alert=8.
+static constexpr int16_t kWaveLongPress = 0;
+static constexpr int16_t kWaveAlert = 8;
+
 static int16_t effectWave(Effect effect) {
     switch (effect) {
+        case Effect::HEAVY_CLICK:
+            return kWaveLongPress;
+        case Effect::DOUBLE_CLICK:
+            return kWaveAlert;
         case Effect::THUD:
             return kWaveHeavy;
         case Effect::CLICK:
