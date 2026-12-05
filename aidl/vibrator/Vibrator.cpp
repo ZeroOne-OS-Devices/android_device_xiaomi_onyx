@@ -131,7 +131,7 @@ static const std::vector<WaveStep>& primitiveSteps(CompositePrimitive primitive)
 // odm build.prop: sys.haptic.long.press=0 and sys.haptic.alert=8.
 static constexpr int16_t kWaveLongPress = 0;
 static constexpr int16_t kWaveAlert = 8;
-// The haptic feedback customization (configs/vibrator) sends keyboard keys as TEXTURE_TICK
+// FrameworkOverlayOnyx sends keyboard keys as TEXTURE_TICK
 // and toggles as POP: sys.haptic.keyboard=7 and sys.haptic.switch=9.
 static constexpr int16_t kWaveKeyboard = 7;
 static constexpr int16_t kWaveSwitch = 9;
