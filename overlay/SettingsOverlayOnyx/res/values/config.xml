@@ -54,7 +54,4 @@
 
     <!-- The radius of the enrollment progress bar, in dp -->
     <integer name="config_udfpsEnrollProgressBar">90</integer>
-
-    <!-- Display settings: the Smooth Display switch (peak refresh rate, 120 or 60 Hz) -->
-    <bool name="config_show_smooth_display">true</bool>
 </resources>
