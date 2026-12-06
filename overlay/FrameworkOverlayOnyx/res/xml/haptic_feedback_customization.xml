@@ -19,38 +19,40 @@
         </vibration-effect>
     </constant>
 
-    <!-- KEYBOARD_TAP and KEYBOARD_RELEASE: sys.haptic.keyboard uses waveform 7. -->
+    <!-- KEYBOARD_TAP: sys.haptic.keyboard uses waveform 7. -->
     <constant id="3">
         <vibration-effect>
             <predefined-effect name="texture_tick"/>
         </vibration-effect>
     </constant>
+
+    <!-- KEYBOARD_RELEASE and VIRTUAL_KEY_RELEASE: subtle release cue to avoid double-buzz on AOSP. -->
     <constant id="7">
         <vibration-effect>
-            <predefined-effect name="texture_tick"/>
+            <primitive-effect name="low_tick" scale="0.2"/>
         </vibration-effect>
     </constant>
     <constant id="8">
         <vibration-effect>
-            <predefined-effect name="texture_tick"/>
+            <primitive-effect name="low_tick" scale="0.2"/>
         </vibration-effect>
     </constant>
 
-    <!-- TEXT_HANDLE_MOVE: sys.haptic.mesh.light uses waveform 5. -->
+    <!-- TEXT_HANDLE_MOVE: low-gain resonant tick (HyperOS mesh.light plays lightly, not full thud). -->
     <constant id="9">
         <vibration-effect>
-            <predefined-effect name="thud"/>
+            <primitive-effect name="low_tick" scale="0.35"/>
         </vibration-effect>
     </constant>
 
-    <!-- REJECT: sys.haptic.alert uses waveform 8. -->
+    <!-- REJECT: sys.haptic.alert (waveform 8, double-pulsed in HAL for AOSP reject feel). -->
     <constant id="17">
         <vibration-effect>
             <predefined-effect name="double_click"/>
         </vibration-effect>
     </constant>
 
-    <!-- TOGGLE_ON and TOGGLE_OFF: sys.haptic.switch uses waveform 9. -->
+    <!-- TOGGLE_ON: sys.haptic.switch uses waveform 9; TOGGLE_OFF: lighter resonant settle. -->
     <constant id="21">
         <vibration-effect>
             <predefined-effect name="pop"/>
@@ -58,7 +60,7 @@
     </constant>
     <constant id="22">
         <vibration-effect>
-            <predefined-effect name="pop"/>
+            <primitive-effect name="low_tick" scale="0.4"/>
         </vibration-effect>
     </constant>
 </haptic-feedback-constants>

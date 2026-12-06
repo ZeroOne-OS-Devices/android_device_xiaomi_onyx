@@ -45,6 +45,8 @@ static constexpr int32_t kDefaultEffectMs = 20;
 // and the steps of a composition include this latency, so that the next stop comes after the
 // waveform has played out instead of cutting its last few ms.
 static constexpr int32_t kStartLatencyMs = 14;
+// Gap between the two pulses of Effect::DOUBLE_CLICK (HyperOS alert wave 8 is a single pulse).
+static constexpr int32_t kDoubleClickGapMs = 50;
 
 static const char* const kHapticsDevices[] = {"si_haptic", "awinic_haptic", "aw8697_haptic"};
 
@@ -391,13 +393,29 @@ ndk::ScopedAStatus Vibrator::perform(Effect effect, EffectStrength strength,
     }
 
     int16_t wave = effectWave(effect);
-    int32_t lengthMs = kWaveLengthMs[wave] + kStartLatencyMs;
+    int32_t stepMs = kWaveLengthMs[wave] + kStartLatencyMs;
+    uint16_t mag = magnitudeForScale(intensity);
     uint64_t generation = cancel();
-    if (playWave(generation, wave, magnitudeForScale(intensity), nullptr) != 0)
+    if (playWave(generation, wave, mag, nullptr) != 0)
         return ndk::ScopedAStatus::fromExceptionCode(EX_SERVICE_SPECIFIC);
 
-    completeAfter(generation, lengthMs, callback);
-    *_aidl_return = lengthMs;
+    if (effect == Effect::DOUBLE_CLICK) {
+        int32_t totalMs = stepMs * 2 + kDoubleClickGapMs;
+        std::thread([self = ref<Vibrator>(), generation, wave, mag, stepMs, callback] {
+            if (self->waitFor(generation, stepMs + kDoubleClickGapMs)) {
+                if (self->playWave(generation, wave, mag, nullptr) == 0) {
+                    self->waitFor(generation, stepMs);
+                }
+            }
+            if (callback && !callback->onComplete().isOk())
+                LOG(ERROR) << "Failed to call onComplete";
+        }).detach();
+        *_aidl_return = totalMs;
+        return ndk::ScopedAStatus::ok();
+    }
+
+    completeAfter(generation, stepMs, callback);
+    *_aidl_return = stepMs;
     return ndk::ScopedAStatus::ok();
 }
 
