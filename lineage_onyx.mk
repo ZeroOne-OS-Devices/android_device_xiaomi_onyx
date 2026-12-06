@@ -10,6 +10,11 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 # Exclude Accord music player
 TARGET_INCLUDE_ACCORD := false
 
+# Reverse charging (22.5W wired via MCA)
+IS_DEVICE_SUPPORT_REVERSE_CHARGING := true
+TARGET_REVERSE_CHARGING_TYPE := wired
+TARGET_REVERSE_CHARGING_NODE := /sys/class/xm_power/charger/charger_common/start_quick_revchg
+
 # Inherit some common Lineage stuff.
 $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
 

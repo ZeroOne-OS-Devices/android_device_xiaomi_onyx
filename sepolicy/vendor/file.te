@@ -14,6 +14,7 @@ type sysfs_csiphy_umd_paras, fs_type, sysfs_type;
 # Charger
 type vendor_sysfs_xm_power, fs_type, sysfs_type;
 type vendor_sysfs_charge_limit, fs_type, sysfs_type, mlstrustedobject;
+type vendor_sysfs_reverse_charge, fs_type, sysfs_type;
 
 # Thermal
 type vendor_sysfs_thermal_sconfig, fs_type, sysfs_type, mlstrustedobject;

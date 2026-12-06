@@ -22,3 +22,4 @@ allow init sysfs_kprofiles:file { rw_file_perms setattr };
 allow init vendor_sysfs_xm_power:dir r_dir_perms;
 allow init vendor_sysfs_xm_power:file { rw_file_perms setattr };
 allow init vendor_sysfs_charge_limit:file { rw_file_perms setattr };
+allow init vendor_sysfs_reverse_charge:file { rw_file_perms setattr };

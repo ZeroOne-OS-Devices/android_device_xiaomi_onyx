@@ -56,6 +56,8 @@ on boot
     chmod 0666 /sys/class/xm_power/charger/charge_interface/ichg_limit
     chown system system /sys/class/xm_power/charger/charge_interface/charge_enable
     chmod 0666 /sys/class/xm_power/charger/charge_interface/charge_enable
+    chown system system /sys/class/xm_power/charger/charger_common/start_quick_revchg
+    chmod 0660 /sys/class/xm_power/charger/charger_common/start_quick_revchg
     write /sys/class/xm_power/charger/smart_charge/smart_chg 16
 
     # Power HAL raises the GPU floor while SurfaceFlinger composes blur (EXPENSIVE_RENDERING)

@@ -37,6 +37,7 @@ genfscon sysfs /devices/platform/soc/soc:mca_charge_interface u:object_r:vendor_
 genfscon sysfs /devices/platform/soc/soc:mca_charge_interface/ichg_limit u:object_r:vendor_sysfs_charge_limit:s0
 genfscon sysfs /devices/platform/soc/soc:mca_charge_interface/charge_enable u:object_r:vendor_sysfs_charge_limit:s0
 genfscon sysfs /devices/platform/soc/soc:mca_business_charger u:object_r:vendor_sysfs_xm_power:s0
+genfscon sysfs /devices/platform/soc/soc:mca_business_charger/start_quick_revchg u:object_r:vendor_sysfs_reverse_charge:s0
 genfscon sysfs /devices/platform/soc/soc:mca_business_battery u:object_r:vendor_sysfs_xm_power:s0
 genfscon sysfs /devices/platform/soc/soc:strategy-fg u:object_r:vendor_sysfs_xm_power:s0
 genfscon sysfs /devices/platform/soc/soc:mca_bmd u:object_r:vendor_sysfs_xm_power:s0
