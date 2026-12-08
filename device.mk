@@ -238,7 +238,9 @@ PRODUCT_PACKAGES += \
 # Init
 PRODUCT_PACKAGES += \
     charger_fw_fstab.qti \
-    fstab.qcom
+    fstab.qcom \
+    fstab.qcom.dfe \
+    zeroone_dfe_check
 
 PRODUCT_PACKAGES += \
     ueventd-odm-onyx.rc \

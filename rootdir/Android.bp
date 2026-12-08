@@ -75,6 +75,28 @@ prebuilt_etc {
     vendor: true,
 }
 
+// Unencrypted (DFE) copy of fstab.qcom: the /data entries without
+// fileencryption, keydirectory, metadata_encryption and inlinecrypt.
+// Selected at boot only when recovery left /metadata/zeroone/dfe.
+genrule {
+    name: "fstab.qcom.dfe_gen",
+    srcs: ["etc/fstab.qcom"],
+    out: ["fstab.qcom.dfe"],
+    cmd: "sed -E -e '/[[:space:]]\\/data[[:space:]]/{s/,?fileencryption=[^,[:space:]]*//;s/,?keydirectory=[^,[:space:]]*//;s/,?metadata_encryption=[^,[:space:]]*//;s/,inlinecrypt([,[:space:]])/\\1/}' $(in) > $(out)",
+}
+
+prebuilt_etc {
+    name: "fstab.qcom.dfe",
+    src: ":fstab.qcom.dfe_gen",
+    vendor: true,
+}
+
+sh_binary {
+    name: "zeroone_dfe_check",
+    src: "bin/zeroone_dfe_check.sh",
+    system_ext_specific: true,
+}
+
 prebuilt_etc {
     name: "init.qcom.rc",
     src: "etc/init.qcom.rc",
