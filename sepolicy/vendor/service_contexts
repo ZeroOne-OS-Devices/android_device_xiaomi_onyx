@@ -40,3 +40,6 @@ vendor.xiaomi.hardware.mlipay.IMlipayService/default        u:object_r:hal_mlipa
 
 # Touchfeature
 vendor.xiaomi.hw.touchfeature.ITouchFeature/default          u:object_r:hal_touchfeature_xiaomi_service:s0
+
+# Duck RKP
+vendor.zeroone.duckrkp.IDuckRkp/default                      u:object_r:hal_duck_rkp_service:s0
