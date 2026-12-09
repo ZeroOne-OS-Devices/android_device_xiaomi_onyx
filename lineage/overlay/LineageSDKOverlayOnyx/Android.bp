@@ -4,12 +4,12 @@
 //
 
 runtime_resource_overlay {
-    name: "LineageSDKOverlayOnyx",
+    name: "ZeroOneSDKOverlayOnyx",
     system_ext_specific: true,
 }
 
 runtime_resource_overlay {
-    name: "LineageSDKOverlayOnyxCN",
+    name: "ZeroOneSDKOverlayOnyxCN",
     manifest: "AndroidManifest-CN.xml",
     resource_dirs: ["res-CN"],
     system_ext_specific: true,

@@ -16,9 +16,9 @@ PRODUCT_COPY_FILES += \
 
 # Overlays
 PRODUCT_PACKAGES += \
-    LineageSDKOverlayOnyx \
-    LineageSDKOverlayOnyxCN \
-    LineageSettingsOverlayOnyx \
+    ZeroOneSDKOverlayOnyx \
+    ZeroOneSDKOverlayOnyxCN \
+    ZeroOneSettingsOverlayOnyx \
     ZeroOneUpdaterOverlayOnyx
 
 # Parts (built on the Lineage Settings resources)

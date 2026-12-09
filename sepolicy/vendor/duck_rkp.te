@@ -27,3 +27,4 @@ r_dir_file(duck_rkp_worker, vendor_file)
 
 # libQSEEComAPI waits for vendor.sys.listeners.registered before talking to the TEE
 get_prop(duck_rkp_worker, vendor_tee_listener_prop)
+get_prop(duck_rkp_worker, vendor_keymint_retry_timer_prop)
