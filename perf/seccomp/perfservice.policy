@@ -1,6 +1,7 @@
 # Stock OS3.0.303.0 perfservice.policy (Android 16), plus the syscalls Android 17's
 # libraries need: the stock list killed the service with SIGSYS on lseek. The additions are
 # taken from the syscalls Android 17's own seccomp policies on onyx allow.
+# OS4.0.2.0's stock list is a subset of this one, so it covers the OS4 perfservice too.
 
 mmap: arg2 in ~PROT_EXEC || arg2 in ~PROT_WRITE
 mprotect: arg2 in ~PROT_EXEC || arg2 in ~PROT_WRITE
