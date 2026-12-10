@@ -5,7 +5,8 @@
 
 # Qualcomm's perf HAL (perfd) with stock's configs, and BoostFramework, the framework side that
 # sends perfd the hints the power HAL cannot (subsequent launch, pre-fling, drag, animations,
-# rotation, FPS updates, package names). The blobs are stock OS3.0.303.0 (vendor/xiaomi/onyx-perf).
+# rotation, FPS updates, package names). perfd is OS4.0.2.0, its configs and BoostFramework are
+# stock OS3.0.303.0 (vendor/xiaomi/onyx-perf).
 # DerpFest's frameworks/base sends BoostFramework's hints when config_supportsBoostFramework is
 # true (FrameworkOverlayOnyx).
 
