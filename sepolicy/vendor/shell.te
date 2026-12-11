@@ -1,0 +1,5 @@
+# adb shell reads the WALT tunables (sched_pipeline_cpus, sched_pipeline_util_thres,
+# sched_heavy_nr, sched_boost, ...) to check what perfd and QAPE set during a game on a user
+# build. Read only: writing stays with perfd, the power HAL and init.
+allow shell proc_walt:dir r_dir_perms;
+allow shell proc_walt:file r_file_perms;
