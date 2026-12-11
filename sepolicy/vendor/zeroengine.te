@@ -1,0 +1,22 @@
+# ZeroEngine (system_app) on the POCO F7: the nodes and HALs only this device has. ZeroEngine's own
+# sepolicy (packages/apps/ZeroEngine/sepolicy) covers the platform and Qualcomm ones.
+
+# Touch game mode and tuning: Xiaomi's touchfeature HAL
+allow system_app hal_touchfeature_xiaomi_service:service_manager find;
+binder_call(system_app, hal_touchfeature_xiaomi_default)
+
+# Thermal scenario per app (thermal_message/sconfig, labeled in file_contexts/genfs_contexts)
+allow system_app vendor_sysfs_thermal_sconfig:file rw_file_perms;
+
+# KProfiles
+allow system_app sysfs_kprofiles:file rw_file_perms;
+
+# The fuel gauge. Everything under /sys/class/power_supply/battery is labeled
+# vendor_sysfs_xm_power, and the vendor only granted that to its own health HAL and to batterysecret;
+# platform_app gets a directory search and nothing more, which is why every read from an app is
+# denied. Reading the nodes is what turns the capacity line from an estimate worked out of the
+# charge counter into the gauge's own trained figure, and it is the only way to see the cycle count.
+# Read only: nothing here writes to the gauge.
+allow system_app vendor_sysfs_xm_power:dir r_dir_perms;
+allow system_app vendor_sysfs_xm_power:file r_file_perms;
+allow system_app vendor_sysfs_xm_power:lnk_file r_file_perms;
