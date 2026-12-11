@@ -533,6 +533,11 @@ PRODUCT_COPY_FILES += \
 # Game engine (replaces GameSpace)
 $(call inherit-product-if-exists, packages/apps/ZeroEngine/zeroengine.mk)
 
+# ZeroEngine's device config: the thermal scenarios, skin sensor, game skin loop and Expert mode
+# limits of this device (schema: packages/apps/ZeroEngine/docs/device-config.md)
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/configs/zeroengine/device.json:$(TARGET_COPY_OUT_PRODUCT)/etc/zeroengine/device.json
+
 # Zero Launcher (fakhrads Launcher3 fork, replaces NexusLauncherRelease)
 $(call inherit-product-if-exists, packages/apps/Launcher3/zerolauncher.mk)
 
