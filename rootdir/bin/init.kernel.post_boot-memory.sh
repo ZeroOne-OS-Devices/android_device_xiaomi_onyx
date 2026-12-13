@@ -42,8 +42,12 @@ function configure_zram_parameters() {
 	# Zram disk - 75%
 	let zRamSizeMB="( $RamSizeGB * 1024 ) * 3 / 4"
 
-	# use MB avoid 32 bit overflow
-	if [ $zRamSizeMB -gt 6144 ]; then
+	# use MB avoid 32 bit overflow (cap at 8 GiB on 12 GB+ devices, 6 GiB otherwise)
+	if [ $RamSizeGB -ge 12 ]; then
+		if [ $zRamSizeMB -gt 8192 ]; then
+			let zRamSizeMB=8192
+		fi
+	elif [ $zRamSizeMB -gt 6144 ]; then
 		let zRamSizeMB=6144
 	fi
 
