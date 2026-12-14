@@ -108,12 +108,18 @@ BOARD_BOOTCONFIG := \
     androidboot.vendor.qspa=true
 
 # Kernel modules
-first_stage_modules := $(strip $(shell sed 's/#.*$$//;/^$$/d' $(TARGET_KERNEL_SOURCE)/modules.list.msm.sun $(DEVICE_PATH)/modules/modules.list.first_stage))
-second_stage_modules := $(strip $(shell cat $(DEVICE_PATH)/modules/modules.list.second_stage))
-vendor_dlkm_modules := $(strip $(shell cat $(DEVICE_PATH)/modules/modules.list.vendor_dlkm))
+# A kernel tree may list modules it does not build (built in, merged or gone,
+# e.g. the 6.12.y branch) in modules.list.unavailable; drop them from the lists
+# below. Trees without the file (6.6) keep every list unchanged.
+kernel_unavailable_list := $(wildcard $(TARGET_KERNEL_SOURCE)/modules.list.unavailable)
+kernel_unavailable_modules := $(if $(kernel_unavailable_list),$(strip $(shell sed 's/#.*$$//;/^$$/d' $(kernel_unavailable_list))))
+
+first_stage_modules := $(filter-out $(kernel_unavailable_modules),$(strip $(shell sed 's/#.*$$//;/^$$/d' $(TARGET_KERNEL_SOURCE)/modules.list.msm.sun $(DEVICE_PATH)/modules/modules.list.first_stage)))
+second_stage_modules := $(filter-out $(kernel_unavailable_modules),$(strip $(shell cat $(DEVICE_PATH)/modules/modules.list.second_stage)))
+vendor_dlkm_modules := $(filter-out $(kernel_unavailable_modules),$(strip $(shell cat $(DEVICE_PATH)/modules/modules.list.vendor_dlkm)))
 
 bzl-modules = $(shell sed -n '$(foreach b,$(1),/^$(b)/,/^]/p;)' $(TARGET_KERNEL_SOURCE)/modules.bzl | sed -n 's,^[[:space:]]*".*/\([^"]*\)".*,\1,p')
-gki_modules := $(strip $(call bzl-modules,_COMMON_GKI _ARM64_GKI))
+gki_modules := $(filter-out $(kernel_unavailable_modules),$(strip $(call bzl-modules,_COMMON_GKI _ARM64_GKI)))
 kunit_modules := $(strip $(call bzl-modules,_KUNIT_FRAMEWORK _KUNIT_COMMON _KUNIT_CLK))
 
 BOARD_SYSTEM_KERNEL_MODULES_LOAD := $(gki_modules)
