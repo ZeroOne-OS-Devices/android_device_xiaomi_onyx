@@ -1,0 +1,4 @@
+<manifest version="8.0" type="device">
+    <!-- Linux 6.12 pairs with kernel FCM level 202504 (Android 16). -->
+    <kernel target-level="202504" />
+</manifest>

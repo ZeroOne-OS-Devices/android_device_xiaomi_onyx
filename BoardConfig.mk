@@ -107,6 +107,13 @@ BOARD_BOOTCONFIG := \
     androidboot.hypervisor.version=gunyah \
     androidboot.vendor.qspa=true
 
+# The device FCM level (202404) also sets the kernel FCM level, which only
+# allows 6.6. Linux 6.12 needs kernel FCM level 202504.
+kernel_version := $(strip $(shell sed -n 's/^VERSION = //p' $(TARGET_KERNEL_SOURCE)/Makefile)).$(strip $(shell sed -n 's/^PATCHLEVEL = //p' $(TARGET_KERNEL_SOURCE)/Makefile))
+ifeq ($(kernel_version),6.12)
+DEVICE_MANIFEST_FILE += $(DEVICE_PATH)/configs/hidl/manifest_kernel_6.12.xml
+endif
+
 # Kernel modules
 # A kernel tree may list modules it does not build (built in, merged or gone,
 # e.g. the 6.12.y branch) in modules.list.unavailable; drop them from the lists
