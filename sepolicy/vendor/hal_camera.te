@@ -10,6 +10,7 @@ get_prop(hal_camera_default, bpf_progs_loaded_prop)
 
 r_dir_file(hal_camera_default, camera_persist_file)
 r_dir_file(hal_camera_default, mnt_vendor_file)
+r_dir_file(hal_camera_default, cgroup)
 
 hal_client_domain(hal_camera_default, hal_power)
 
