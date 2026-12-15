@@ -440,6 +440,25 @@ blob_fixups: blob_fixups_user_type = {
 
     'vendor/lib64/vendor.libdpmframework.so': blob_fixup()
         .add_needed('libhidlbase_shim.so'),
+
+    # Keep daily (120 Hz) profile untouched while tuning game-mode THP profile:
+    # 480 Hz sustained game report rate, flat-display landscape HUD edge strips,
+    # 1 s corner-hold timeout, and tighter game-mode jitter locks (daily mode
+    # restores the stock 6 px move lock via ITouchFeature mode 206).
+    (
+        'odm/firmware/o10u_nova_csot_thp_config.ini',
+        'odm/firmware/o10u_nova_tm_thp_config.ini',
+    ): blob_fixup()
+        .regex_replace(r'(?m)^([ \t]*)rate_game=240(\r?)$', r'\g<1>rate_game=480\g<2>')
+        .regex_replace(r'(?m)^([ \t]*)dynamic_fps_report=1(\r?)$', r'\g<1>dynamic_fps_report=0\g<2>')
+        .regex_replace(r'(?m)^([ \t]*)first_jitter_lock_dis_game_mode=30(\r?)$', r'\g<1>first_jitter_lock_dis_game_mode=15\g<2>')
+        .regex_replace(r'(?m)^([ \t]*)first_jitter_stable_frame_game_mode=36(\r?)$', r'\g<1>first_jitter_stable_frame_game_mode=18\g<2>')
+        .regex_replace(r'(?m)^([ \t]*)stable_jitter_lock_dis_game_mode=10(\r?)$', r'\g<1>stable_jitter_lock_dis_game_mode=5\g<2>')
+        .regex_replace(r'(?m)^([ \t]*)move_jitter_lock_dis=6(\r?)$', r'\g<1>move_jitter_lock_dis=3\g<2>')
+        .regex_replace(r'(?m)^([ \t]*)zone_corner_report_time_limit_after_move=200000(\r?)$', r'\g<1>zone_corner_report_time_limit_after_move=1000000\g<2>')
+        .regex_replace(r'(?m)^([ \t]*)game_long_side_for_horizon=60(\r?)$', r'\g<1>game_long_side_for_horizon=20\g<2>')
+        .regex_replace(r'(?m)^([ \t]*)game_short_size_for_horizon=70(\r?)$', r'\g<1>game_short_size_for_horizon=20\g<2>')
+        .regex_replace(r'(?m)^([ \t]*)game_new_corner_size=100(\r?)$', r'\g<1>game_new_corner_size=40\g<2>'),
 }  # fmt: skip
 
 module = ExtractUtilsModule(
