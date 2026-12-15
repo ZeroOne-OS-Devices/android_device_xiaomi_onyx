@@ -13,7 +13,8 @@ featenabler.img;AB
 hyp.img;AB
 idmanager.img;AB
 imagefv.img;AB
-keymaster.img;AB
+# Pinned from onyx OS2.0.204.0.VOLMIXM (pre-fix KeyMint V3 TA required for Duck RKP CSR v2 0x3122)
+keymaster.img;AB|184cac3f2b53698918418be4dd10b2d52164727b
 modem.img;AB
 modemfirmware.img;AB
 multiimgqti.img;AB
