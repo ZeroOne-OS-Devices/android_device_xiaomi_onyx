@@ -10,6 +10,17 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 # Exclude Accord music player
 TARGET_INCLUDE_ACCORD := false
 
+# ZeroOne device configuration (read by vendor/lineage/config/zeroone.mk)
+ZEROONE_MAINTAINER := fakhrads
+IS_DEVICE_SUPPORT_BOOST_FRAMEWORK := true
+IS_DEVICE_SUPPORT_DUAL_ALS := true
+TARGET_DUAL_ALS_SENSOR_TYPE := 33171055
+TARGET_DUAL_ALS_HBM_MIN_LUX := 4475
+TARGET_DUAL_ALS_TOUCH_COVER_RECT := 0,0,1440,750
+IS_DEVICE_SUPPORT_SMOOTH_DARKENING := true
+TARGET_BLOCK_PLAY_GCAM := true
+TARGET_BT_A2DP_KEEP_CODEC_ON_CONTEXT_SWITCH := true
+
 # Reverse charging (22.5W wired via MCA)
 IS_DEVICE_SUPPORT_REVERSE_CHARGING := true
 TARGET_REVERSE_CHARGING_TYPE := wired

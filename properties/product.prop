@@ -6,7 +6,6 @@ audio.offload.video=true
 media.stagefright.audio.deep=true
 
 # Bluetooth
-bluetooth.a2dp.source.keep_codec_on_context_switch=true
 bluetooth.device_id.product_id=0x1200
 bluetooth.device_id.vendor_id=0x038F
 bluetooth.profile.a2dp.source.enabled=true
@@ -54,6 +53,3 @@ mmd.zram.recompression.min_idle_seconds=3600
 remote_provisioning.enable_rkpd=true
 remote_provisioning.hostname=remoteprovisioning.googleapis.com
 remote_provisioning.strongbox.rkp_only=true
-
-# Block Play Store from auto-installing Tensor-only Pixel Camera (manual GCam sideload remains allowed)
-ro.zeroone.block_play_gcam=true
