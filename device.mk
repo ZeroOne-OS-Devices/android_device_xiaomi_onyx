@@ -193,7 +193,7 @@ PRODUCT_PACKAGES += \
 
 # Dolby
 PRODUCT_PACKAGES += \
-    LunarisDolby
+    ZeroDolby
 
 # Fastbootd
 PRODUCT_PACKAGES += \
