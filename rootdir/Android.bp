@@ -63,6 +63,12 @@ sh_binary {
     src: "bin/init.qti.kernel.sh",
     vendor: true,
 }
+
+sh_binary {
+    name: "set_charger_poweroff_mode.sh",
+    src: "bin/set_charger_poweroff_mode.sh",
+    vendor: true,
+}
 prebuilt_etc {
     name: "charger_fw_fstab.qti",
     src: "etc/charger_fw_fstab.qti",

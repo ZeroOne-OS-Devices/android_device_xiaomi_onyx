@@ -235,6 +235,16 @@ PRODUCT_PACKAGES += \
     android.hardware.health-service.qti \
     android.hardware.health-service.qti_recovery
 
+# Offline charging
+# Qualcomm SDE (qcom,sde-kms) requires atomic modesetting via MinuiBackendDrmQti.
+# Without this, libminui uses legacy drmModeSetCrtc which fails on SDE and leaves
+# offline charging frozen on the bootloader splash logo.
+$(call soong_config_set_bool,recovery,target_recovery_uses_qti_drm,true)
+
+# Allow deep suspend while in offline charging mode
+PRODUCT_SYSTEM_PROPERTIES += \
+    ro.charger.enable_suspend=true
+
 # IPACM
 PRODUCT_PACKAGES += \
     ipacm \
@@ -271,7 +281,8 @@ PRODUCT_PACKAGES += \
     init.qcom.early_boot.sh \
     init.qcom.post_boot.sh \
     init.qcom.sh \
-    init.qti.kernel.sh
+    init.qti.kernel.sh \
+    set_charger_poweroff_mode.sh
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/fstab.qcom:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.qcom

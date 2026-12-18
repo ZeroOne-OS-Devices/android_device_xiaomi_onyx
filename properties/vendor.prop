@@ -87,6 +87,7 @@ vendor.gatekeeper.is_security_level_spu=0
 persist.backup.ntpServer=0.pool.ntp.org
 
 # Graphics
+ro.minui.pixel_format=RGBX_8888
 debug.graphics.game_default_frame_rate.disabled=1
 debug.mdpcomp.logs=0
 debug.sf.auto_latch_unsignaled=1
