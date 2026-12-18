@@ -217,6 +217,16 @@ blob_fixups: blob_fixups_user_type = {
             ],
         ),
 
+    (
+        'odm/etc/surfaceflinger/dolby_vision.cfg',
+        'odm/vendor/etc/dolby_vision.cfg',
+        'odm/vendor/persist/display/dolby_vision.cfg',
+    ): blob_fixup()
+        .regex_replace(
+            r'TPrimaries = 0\.68 0\.32 0\.265 0\.69 0\.15 0\.06 0\.300 0\.315',
+            'TPrimaries = 0.68 0.32 0.265 0.69 0.15 0.06 0.3127 0.3290',
+        ),
+
     'odm/lib64/hw/displayfeature.default.so': blob_fixup()
         .replace_needed(
             'android.hardware.sensors-V2-ndk.so',

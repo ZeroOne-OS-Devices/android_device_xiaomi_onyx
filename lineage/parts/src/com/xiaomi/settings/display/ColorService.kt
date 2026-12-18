@@ -131,6 +131,7 @@ class ColorService : Service() {
         val cookie: Int,
         val isExpert: Boolean = false,
     ) {
+        NATURAL(0, 2, 2, 255),
         VIVID(258, 0, 2, 255),
         SATURATED(256, 1, 2, 255),
         STANDARD(257, 2, 2, 255),

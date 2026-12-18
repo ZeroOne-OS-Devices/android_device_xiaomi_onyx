@@ -77,6 +77,7 @@ ro.vendor.display.adaptive_hdr2.enable=1
 ro.vendor.display.bl_lut_calib.enable=true
 ro.vendor.display.darkmode_dither.enable=true
 ro.vendor.display.dobly_dpu.enable=true
+ro.vendor.display.dolbyvision.support=true
 ro.vendor.display.kernel_recoder_enable=false
 ro.vendor.display.mi_calib.enable=true
 ro.vendor.display.nature_mode.enable=true
