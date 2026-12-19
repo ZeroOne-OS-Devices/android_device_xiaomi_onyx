@@ -3,6 +3,13 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+# ZeroOne native layer: the Rust ports of the onyx daemons and HALs (the rust/ dir next to each)
+# and ZeroEngine's zeroengined. ZEROONE_RUST_NATIVE := false builds the C++ versions instead; each
+# Android.bp enables one of the two by this variable, so both are never built or installed.
+ZEROONE_RUST_NATIVE ?= true
+$(call soong_config_set,zeroone,rust_native,$(ZEROONE_RUST_NATIVE))
+ZEROONE_NATIVE_SUFFIX := $(if $(filter false,$(ZEROONE_RUST_NATIVE)),,-rs)
+
 # Generic ramdisk allow list
 $(call inherit-product, $(SRC_TARGET_DIR)/product/generic_ramdisk.mk)
 
@@ -228,7 +235,7 @@ PRODUCT_COPY_FILES += \
 
 # Hypsy
 PRODUCT_PACKAGES += \
-    xiaomi.system.hypsys.common-service-dummy
+    xiaomi.system.hypsys.common-service-dummy$(ZEROONE_NATIVE_SUFFIX)
 
 # Health
 PRODUCT_PACKAGES += \
@@ -313,7 +320,7 @@ PRODUCT_COPY_FILES += \
 
 # Lights
 PRODUCT_PACKAGES += \
-    android.hardware.light-service.onyx
+    android.hardware.light-service.onyx$(ZEROONE_NATIVE_SUFFIX)
 
 # Charging
 PRODUCT_PACKAGES += \
@@ -337,7 +344,7 @@ PRODUCT_PACKAGES += \
 
 # Micharge
 PRODUCT_PACKAGES += \
-    vendor.xiaomi.hardware.micharge-service-dummy
+    vendor.xiaomi.hardware.micharge-service-dummy$(ZEROONE_NATIVE_SUFFIX)
 
 # Network
 PRODUCT_COPY_FILES += \
@@ -505,15 +512,15 @@ PRODUCT_COPY_FILES += \
 
 # Game thread affinity
 PRODUCT_PACKAGES += \
-    onyx-gameaffinity
+    onyx-gameaffinity$(ZEROONE_NATIVE_SUFFIX)
 
 # Thermal break
 PRODUCT_PACKAGES += \
-    onyx-thermalbreak
+    onyx-thermalbreak$(ZEROONE_NATIVE_SUFFIX)
 
 # Vibrator
 PRODUCT_PACKAGES += \
-    android.hardware.vibrator-service.onyx
+    android.hardware.vibrator-service.onyx$(ZEROONE_NATIVE_SUFFIX)
 
 PRODUCT_COPY_FILES += \
     vendor/qcom/opensource/vibrator/excluded-input-devices.xml:$(TARGET_COPY_OUT_VENDOR)/etc/excluded-input-devices.xml

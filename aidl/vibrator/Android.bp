@@ -5,6 +5,11 @@
 
 cc_binary {
     name: "android.hardware.vibrator-service.onyx",
+    // The C++ version, kept for ZEROONE_RUST_NATIVE := false
+    enabled: select(soong_config_variable("zeroone", "rust_native"), {
+        "false": true,
+        default: false,
+    }),
     vendor: true,
     relative_install_path: "hw",
     init_rc: ["android.hardware.vibrator-service.onyx.rc"],
@@ -22,4 +27,39 @@ cc_binary {
         "libbinder_ndk",
         "android.hardware.vibrator-V2-ndk",
     ],
+}
+
+// The Rust port (rust/main.rs), installed in place of the C++ one when ZEROONE_RUST_NATIVE is not
+// false: same binary path, init service and VINTF fragment.
+rust_binary {
+    name: "android.hardware.vibrator-service.onyx-rs",
+    enabled: select(soong_config_variable("zeroone", "rust_native"), {
+        "false": false,
+        default: true,
+    }),
+    stem: "android.hardware.vibrator-service.onyx",
+    crate_name: "vibrator_service_onyx",
+    vendor: true,
+    relative_install_path: "hw",
+    init_rc: ["android.hardware.vibrator-service.onyx.rc"],
+    vintf_fragments: ["android.hardware.vibrator-service.onyx.xml"],
+    srcs: ["rust/main.rs"],
+    prefer_rlib: true,
+    rustlibs: [
+        "android.hardware.vibrator-V2-rust",
+        "libbinder_rs",
+        "liblibc",
+        "liblog_rust",
+        "liblogger",
+    ],
+}
+
+// The waveform tables and gain math of the Rust port
+rust_test_host {
+    name: "onyx_vibrator_effects_test",
+    crate_name: "onyx_vibrator_effects",
+    srcs: ["rust/effects.rs"],
+    test_options: {
+        unit_test: true,
+    },
 }

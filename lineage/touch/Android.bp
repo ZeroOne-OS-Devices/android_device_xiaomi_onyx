@@ -5,6 +5,11 @@
 
 cc_binary {
     name: "vendor.lineage.touch-service.onyx",
+    // The C++ version, kept for ZEROONE_RUST_NATIVE := false
+    enabled: select(soong_config_variable("zeroone", "rust_native"), {
+        "false": true,
+        default: false,
+    }),
     init_rc: ["vendor.lineage.touch-service.onyx.rc"],
     vintf_fragments: ["vendor.lineage.touch-service.onyx.xml"],
     relative_install_path: "hw",
@@ -19,5 +24,30 @@ cc_binary {
         "libbinder_ndk",
         "vendor.lineage.touch-V1-ndk",
         "vendor.xiaomi.hw.touchfeature-V1-ndk",
+    ],
+}
+
+// The Rust port (rust/main.rs), installed in place of the C++ one when ZEROONE_RUST_NATIVE is not
+// false: same binary path, init service and VINTF fragment.
+rust_binary {
+    name: "vendor.lineage.touch-service.onyx-rs",
+    enabled: select(soong_config_variable("zeroone", "rust_native"), {
+        "false": false,
+        default: true,
+    }),
+    stem: "vendor.lineage.touch-service.onyx",
+    crate_name: "lineage_touch_service_onyx",
+    init_rc: ["vendor.lineage.touch-service.onyx.rc"],
+    vintf_fragments: ["vendor.lineage.touch-service.onyx.xml"],
+    relative_install_path: "hw",
+    vendor: true,
+    srcs: ["rust/main.rs"],
+    prefer_rlib: true,
+    rustlibs: [
+        "libbinder_rs",
+        "liblog_rust",
+        "liblogger",
+        "vendor.lineage.touch-V1-rust",
+        "vendor.xiaomi.hw.touchfeature-V1-rust",
     ],
 }

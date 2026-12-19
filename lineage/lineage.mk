@@ -36,4 +36,4 @@ $(call soong_config_set,qtipower,mode_ext_lib,//device/xiaomi/onyx:libpower-mode
 
 # Touch: glove mode and high touch polling rate over touchfeature
 PRODUCT_PACKAGES += \
-    vendor.lineage.touch-service.onyx
+    vendor.lineage.touch-service.onyx$(ZEROONE_NATIVE_SUFFIX)
