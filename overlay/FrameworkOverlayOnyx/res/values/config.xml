@@ -9,6 +9,11 @@
          available on some devices. -->
     <bool name="config_enableHapticTextHandle">true</bool>
 
+    <!-- Keyboard keys play at HIGH, the full gain other taps get at the top touch intensity. The
+         keyboard vibration setting is an on/off switch (vendor/lineage), so the keys always played
+         at this default: MEDIUM left them at 99 of the driver's 128 gain steps. -->
+    <integer name="config_defaultKeyboardVibrationIntensity">3</integer>
+
     <!-- Set this to true to enable the platform's auto-power-save modes like doze and
          app standby.  These are not enabled by default because they require a standard
          cloud-to-device messaging service for apps to interact correctly with the modes
