@@ -20,3 +20,9 @@ allow system_app sysfs_kprofiles:file rw_file_perms;
 allow system_app vendor_sysfs_xm_power:dir r_dir_perms;
 allow system_app vendor_sysfs_xm_power:file r_file_perms;
 allow system_app vendor_sysfs_xm_power:lnk_file r_file_perms;
+
+# zeroengined (packages/apps/ZeroEngine/native/zeroengined) writes the thermal scenario and KProfiles
+# for ZeroEngine, and puts them back when ZeroEngine dies
+allow zeroengined vendor_sysfs_thermal_sconfig:file rw_file_perms;
+allow zeroengined sysfs_kprofiles:dir r_dir_perms;
+allow zeroengined sysfs_kprofiles:file rw_file_perms;
