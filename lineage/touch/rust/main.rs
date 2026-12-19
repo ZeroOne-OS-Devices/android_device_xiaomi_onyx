@@ -166,6 +166,11 @@ fn main() {
             .with_tag_on_device("vendor.lineage.touch-service.onyx")
             .with_max_level(LevelFilter::Info),
     );
+    // A panic otherwise only reaches stderr, which init sends to /dev/null
+    std::panic::set_hook(Box::new(|info| {
+        let thread = std::thread::current();
+        log::error!("thread '{}' {info}", thread.name().unwrap_or("<unnamed>"));
+    }));
     // One binder pool thread in addition to the main thread so the death notice of
     // ITouchFeature/default can always be delivered.
     binder::ProcessState::set_thread_pool_max_thread_count(1);

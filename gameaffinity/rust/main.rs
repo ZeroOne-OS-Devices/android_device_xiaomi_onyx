@@ -219,6 +219,11 @@ struct Thread {
 
 fn main() {
     logger::init(logger::Config::default().with_tag_on_device("onyx-gameaffinity").with_max_level(LevelFilter::Info));
+    // A panic otherwise only reaches stderr, which init sends to /dev/null
+    std::panic::set_hook(Box::new(|info| {
+        let thread = std::thread::current();
+        log::error!("thread '{}' {info}", thread.name().unwrap_or("<unnamed>"));
+    }));
     let Some((prime, big, thp)) = read_topology() else {
         // Exiting would make init start the service again every 5 s, for nothing
         info!("No cores to widen the prime cores to, idling");

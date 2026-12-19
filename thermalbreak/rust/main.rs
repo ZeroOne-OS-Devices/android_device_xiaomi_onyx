@@ -450,6 +450,11 @@ fn wait_for_property(watcher: &mut PropertyWatcher, value: &str, timeout: Option
 
 fn main() {
     logger::init(logger::Config::default().with_tag_on_device("onyx-thermalbreak").with_max_level(LevelFilter::Info));
+    // A panic otherwise only reaches stderr, which init sends to /dev/null
+    std::panic::set_hook(Box::new(|info| {
+        let thread = std::thread::current();
+        log::error!("thread '{}' {info}", thread.name().unwrap_or("<unnamed>"));
+    }));
     let booster = Arc::new(Booster::default());
     let touch = booster.clone();
     thread::Builder::new()

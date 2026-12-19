@@ -241,6 +241,14 @@ impl IMiCharge for MiCharge {
 }
 
 fn main() {
+    logger::init(
+        logger::Config::default().with_tag_on_device("vendor.xiaomi.hardware.micharge-service-dummy").with_max_level(log::LevelFilter::Info),
+    );
+    // A panic otherwise only reaches stderr, which init sends to /dev/null
+    std::panic::set_hook(Box::new(|info| {
+        let thread = std::thread::current();
+        log::error!("thread '{}' {info}", thread.name().unwrap_or("<unnamed>"));
+    }));
     binder::ProcessState::set_thread_pool_max_thread_count(0);
     let service = BnMiCharge::new_binder(MiCharge, BinderFeatures::default());
     let instance = format!("{}/default", MiCharge::get_descriptor());

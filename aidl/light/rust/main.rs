@@ -205,6 +205,11 @@ fn main() {
             .with_tag_on_device("android.hardware.light-service.onyx")
             .with_max_level(LevelFilter::Info),
     );
+    // A panic otherwise only reaches stderr, which init sends to /dev/null
+    std::panic::set_hook(Box::new(|info| {
+        let thread = std::thread::current();
+        log::error!("thread '{}' {info}", thread.name().unwrap_or("<unnamed>"));
+    }));
     if rustutils::android::system_properties::read("ro.boot.hwc").ok().flatten().as_deref() != Some("CN") {
         info!("Non-CN variant; registering empty Lights HAL");
     }

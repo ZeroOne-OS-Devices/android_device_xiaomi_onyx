@@ -38,6 +38,8 @@ rust_binary {
     prefer_rlib: true,
     rustlibs: [
         "libbinder_rs",
+        "liblog_rust",
+        "liblogger",
         "xiaomi.system.hypsys.common-V1-rust",
     ],
     vintf_fragments: ["xiaomi.system.hypsys.common-service-dummy.xml"],

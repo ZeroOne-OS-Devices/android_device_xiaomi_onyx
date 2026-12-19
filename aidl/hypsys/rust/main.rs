@@ -55,6 +55,14 @@ impl IHypSysSsiIntl for HypSysSsiIntl {
 }
 
 fn main() {
+    logger::init(
+        logger::Config::default().with_tag_on_device("xiaomi.system.hypsys.common-service-dummy").with_max_level(log::LevelFilter::Info),
+    );
+    // A panic otherwise only reaches stderr, which init sends to /dev/null
+    std::panic::set_hook(Box::new(|info| {
+        let thread = std::thread::current();
+        log::error!("thread '{}' {info}", thread.name().unwrap_or("<unnamed>"));
+    }));
     binder::ProcessState::set_thread_pool_max_thread_count(0);
     let ssi = BnHypSysSsi::new_binder(HypSysSsi, BinderFeatures::default());
     let ssi_intl = BnHypSysSsiIntl::new_binder(HypSysSsiIntl, BinderFeatures::default());
