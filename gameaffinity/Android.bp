@@ -3,32 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-cc_binary {
-    name: "onyx-gameaffinity",
-    // The C++ version, kept for ZEROONE_RUST_NATIVE := false
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": true,
-        default: false,
-    }),
-    vendor: true,
-    init_rc: ["onyx-gameaffinity.rc"],
-    srcs: ["main.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
-    shared_libs: ["liblog"],
-}
-
-// The Rust port (rust/main.rs), installed in place of the C++ one when ZEROONE_RUST_NATIVE is not
-// false: same binary path and init service.
 rust_binary {
-    name: "onyx-gameaffinity-rs",
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": false,
-        default: true,
-    }),
-    stem: "onyx-gameaffinity",
+    name: "onyx-gameaffinity",
     crate_name: "onyx_gameaffinity",
     vendor: true,
     init_rc: ["onyx-gameaffinity.rc"],

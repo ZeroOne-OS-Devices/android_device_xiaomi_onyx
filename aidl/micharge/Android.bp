@@ -3,33 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-cc_binary {
-    name: "vendor.xiaomi.hardware.micharge-service-dummy",
-    // The C++ version, kept for ZEROONE_RUST_NATIVE := false
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": true,
-        default: false,
-    }),
-    srcs: ["service.cpp"],
-    vendor: true,
-    relative_install_path: "hw",
-    shared_libs: [
-        "libbinder_ndk",
-        "vendor.xiaomi.hardware.micharge-V2-ndk",
-    ],
-    vintf_fragments: ["vendor.xiaomi.hardware.micharge-service-dummy.xml"],
-    init_rc: ["vendor.xiaomi.hardware.micharge-service-dummy.rc"],
-}
-
-// The Rust port (rust/main.rs), installed in place of the C++ one when ZEROONE_RUST_NATIVE is not
-// false: same binary path, init service and VINTF fragment.
 rust_binary {
-    name: "vendor.xiaomi.hardware.micharge-service-dummy-rs",
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": false,
-        default: true,
-    }),
-    stem: "vendor.xiaomi.hardware.micharge-service-dummy",
+    name: "vendor.xiaomi.hardware.micharge-service-dummy",
     crate_name: "micharge_service_dummy",
     srcs: ["rust/main.rs"],
     vendor: true,

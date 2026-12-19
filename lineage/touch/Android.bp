@@ -3,39 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-cc_binary {
-    name: "vendor.lineage.touch-service.onyx",
-    // The C++ version, kept for ZEROONE_RUST_NATIVE := false
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": true,
-        default: false,
-    }),
-    init_rc: ["vendor.lineage.touch-service.onyx.rc"],
-    vintf_fragments: ["vendor.lineage.touch-service.onyx.xml"],
-    relative_install_path: "hw",
-    vendor: true,
-    srcs: ["service.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
-    shared_libs: [
-        "libbase",
-        "libbinder_ndk",
-        "vendor.lineage.touch-V1-ndk",
-        "vendor.xiaomi.hw.touchfeature-V1-ndk",
-    ],
-}
-
-// The Rust port (rust/main.rs), installed in place of the C++ one when ZEROONE_RUST_NATIVE is not
-// false: same binary path, init service and VINTF fragment.
 rust_binary {
-    name: "vendor.lineage.touch-service.onyx-rs",
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": false,
-        default: true,
-    }),
-    stem: "vendor.lineage.touch-service.onyx",
+    name: "vendor.lineage.touch-service.onyx",
     crate_name: "lineage_touch_service_onyx",
     init_rc: ["vendor.lineage.touch-service.onyx.rc"],
     vintf_fragments: ["vendor.lineage.touch-service.onyx.xml"],

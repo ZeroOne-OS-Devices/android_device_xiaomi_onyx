@@ -3,41 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-cc_binary {
-    name: "android.hardware.vibrator-service.onyx",
-    // The C++ version, kept for ZEROONE_RUST_NATIVE := false
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": true,
-        default: false,
-    }),
-    vendor: true,
-    relative_install_path: "hw",
-    init_rc: ["android.hardware.vibrator-service.onyx.rc"],
-    vintf_fragments: ["android.hardware.vibrator-service.onyx.xml"],
-    srcs: [
-        "Vibrator.cpp",
-        "service.cpp",
-    ],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
-    shared_libs: [
-        "libbase",
-        "libbinder_ndk",
-        "android.hardware.vibrator-V2-ndk",
-    ],
-}
-
-// The Rust port (rust/main.rs), installed in place of the C++ one when ZEROONE_RUST_NATIVE is not
-// false: same binary path, init service and VINTF fragment.
 rust_binary {
-    name: "android.hardware.vibrator-service.onyx-rs",
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": false,
-        default: true,
-    }),
-    stem: "android.hardware.vibrator-service.onyx",
+    name: "android.hardware.vibrator-service.onyx",
     crate_name: "vibrator_service_onyx",
     vendor: true,
     relative_install_path: "hw",

@@ -3,43 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-cc_binary {
-    name: "android.hardware.light-service.onyx",
-    // The C++ version, kept for ZEROONE_RUST_NATIVE := false
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": true,
-        default: false,
-    }),
-    defaults: ["hidl_defaults"],
-    vendor: true,
-    relative_install_path: "hw",
-    init_rc: ["android.hardware.light-service.onyx.rc"],
-    vintf_fragments: ["android.hardware.light-service.onyx.xml"],
-    srcs: [
-        "models/Color.cpp",
-        "models/State.cpp",
-        "Devices.cpp",
-        "Lights.cpp",
-        "Utils.cpp",
-        "service.cpp",
-    ],
-    local_include_dirs: ["."],
-    shared_libs: [
-        "libbase",
-        "libbinder_ndk",
-        "android.hardware.light-V2-ndk",
-    ],
-}
-
-// The Rust port (rust/main.rs), installed in place of the C++ one when ZEROONE_RUST_NATIVE is not
-// false: same binary path, init service and VINTF fragment.
 rust_binary {
-    name: "android.hardware.light-service.onyx-rs",
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": false,
-        default: true,
-    }),
-    stem: "android.hardware.light-service.onyx",
+    name: "android.hardware.light-service.onyx",
     crate_name: "light_service_onyx",
     vendor: true,
     relative_install_path: "hw",

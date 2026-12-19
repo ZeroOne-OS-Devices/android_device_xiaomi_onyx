@@ -3,32 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-cc_binary {
-    name: "onyx-thermalbreak",
-    // The C++ version, kept for ZEROONE_RUST_NATIVE := false
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": true,
-        default: false,
-    }),
-    vendor: true,
-    init_rc: ["onyx-thermalbreak.rc"],
-    srcs: ["main.cpp"],
-    cflags: [
-        "-Wall",
-        "-Werror",
-    ],
-    shared_libs: ["libbase"],
-}
-
-// The Rust port (rust/main.rs), installed in place of the C++ one when ZEROONE_RUST_NATIVE is not
-// false: same binary path and init service.
 rust_binary {
-    name: "onyx-thermalbreak-rs",
-    enabled: select(soong_config_variable("zeroone", "rust_native"), {
-        "false": false,
-        default: true,
-    }),
-    stem: "onyx-thermalbreak",
+    name: "onyx-thermalbreak",
     crate_name: "onyx_thermalbreak",
     vendor: true,
     init_rc: ["onyx-thermalbreak.rc"],
