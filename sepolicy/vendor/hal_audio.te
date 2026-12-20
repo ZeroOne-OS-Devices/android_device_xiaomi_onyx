@@ -10,6 +10,12 @@ set_prop(hal_audio_default, vendor_audio_prop)
 
 r_dir_file(hal_audio_default, vendor_persist_audio_file)
 
+# The SIA91xx speaker monitor in PAL (SiaMonitor) reads the battery voltage
+# (/sys/class/power_supply/battery/voltage_now, from sixth_wrapper_cfg.xml) to
+# lower the amp output ratio when the battery sags, as the stock PAL does.
+# Read only.
+r_dir_file(hal_audio_default, vendor_sysfs_xm_power)
+
 allow hal_audio_default audio_socket:sock_file rw_file_perms;
 allow hal_audio_default hal_mediaeventgatherservice_service:fd *;
 allow hal_audio_default vendor_miev_device:chr_file w_file_perms;
