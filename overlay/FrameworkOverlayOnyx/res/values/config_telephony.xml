@@ -32,7 +32,7 @@
     <!-- Whether to adopt the predefined handover policies for IWLAN.
          {@see CarrierConfigManager#KEY_IWLAN_HANDOVER_POLICY_STRING_ARRAY}
     -->
-    <bool name="config_enable_iwlan_handover_policy">false</bool>
+    <bool name="config_enable_iwlan_handover_policy">true</bool>
 
     <!-- IWLAN data service package name to bind to by default. If none is specified in an overlay,
          an empty string is passed in -->

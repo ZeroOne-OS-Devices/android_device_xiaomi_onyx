@@ -227,6 +227,8 @@ persist.vendor.qcomsysd.enabled=1
 
 # RIL
 persist.radio.multisim.config=dsds
+# Prevent QCRIL aggressive DSDS standby power-save from dropping SIM 2 RF/IMS chains
+persist.vendor.radio.add_power_save=0
 persist.vendor.radio.apm_sim_not_pwdn=1
 persist.vendor.radio.custom_ecc=1
 persist.vendor.radio.enableadvancedscan=true
