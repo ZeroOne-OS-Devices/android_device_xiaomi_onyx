@@ -65,12 +65,9 @@ on boot
     # Power HAL raises the GPU floor while SurfaceFlinger composes blur (EXPENSIVE_RENDERING)
     chown system system /sys/class/kgsl/kgsl-3d0/min_clock_mhz
     chmod 0664 /sys/class/kgsl/kgsl-3d0/min_clock_mhz
-    # ZeroEngine's skin loop: a GPU ceiling in the same MHz levels (this GPU has no devfreq class)
+    # ZeroEngine's GPU ceiling, the same MHz levels (this GPU has no devfreq class, see Expert mode)
     chown system system /sys/class/kgsl/kgsl-3d0/max_clock_mhz
     chmod 0664 /sys/class/kgsl/kgsl-3d0/max_clock_mhz
-    # Expert mode's GPU maximum. max_clock_mhz is kgsl's thermal limit, which thermal overwrites
-    chown system system /sys/class/kgsl/kgsl-3d0/max_pwrlevel
-    chmod 0664 /sys/class/kgsl/kgsl-3d0/max_pwrlevel
 
     # ZeroEngine Expert mode. policy0's governor is world writable already (stock, post-fs-data)
     chown system system /sys/devices/system/cpu/cpufreq/policy2/scaling_governor
