@@ -97,6 +97,21 @@ prebuilt_etc {
     vendor: true,
 }
 
+// The same with /data on the device-mapper device that zeroone_dfe_check puts over
+// userdata: system updates need /data on device-mapper.
+genrule {
+    name: "fstab.qcom.dfe.dm_gen",
+    srcs: [":fstab.qcom.dfe_gen"],
+    out: ["fstab.qcom.dfe.dm"],
+    cmd: "sed -E -e '/[[:space:]]\\/data[[:space:]]/s,^[^[:space:]]+,/dev/block/mapper/userdata-wrapper,' $(in) > $(out)",
+}
+
+prebuilt_etc {
+    name: "fstab.qcom.dfe.dm",
+    src: ":fstab.qcom.dfe.dm_gen",
+    vendor: true,
+}
+
 sh_binary {
     name: "zeroone_dfe_check",
     src: "bin/zeroone_dfe_check.sh",

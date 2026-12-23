@@ -101,6 +101,7 @@ on late-fs
     #exec_start wait_for_keymaster
     # DFE: zeroone_dfe_check sets ro.zeroone.data_fstab to fstab.qcom.dfe only when
     # recovery formatted /data without encryption; otherwise the default fstab is used.
+    # It also puts /data on device-mapper then (fstab.qcom.dfe.dm), for system updates.
     exec u:r:zeroone_dfe:s0 root root -- /system_ext/bin/zeroone_dfe_check /vendor/etc/fstab.qcom
     mount_all ${ro.zeroone.data_fstab:-/vendor/etc/fstab.qcom} --late
 

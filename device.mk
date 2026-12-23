@@ -256,6 +256,7 @@ PRODUCT_PACKAGES += \
     charger_fw_fstab.qti \
     fstab.qcom \
     fstab.qcom.dfe \
+    fstab.qcom.dfe.dm \
     zeroone_dfe_check
 
 PRODUCT_PACKAGES += \
