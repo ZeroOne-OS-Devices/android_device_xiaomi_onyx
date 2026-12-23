@@ -549,6 +549,9 @@ PRODUCT_COPY_FILES += \
 # Game engine (replaces GameSpace)
 $(call inherit-product-if-exists, packages/apps/ZeroEngine/zeroengine.mk)
 
+# Root switch in ZeroOne Hub, off by default
+$(call inherit-product-if-exists, packages/apps/ZeroOneHub/native/bootswitch/bootswitch.mk)
+
 # ZeroEngine's device config: the thermal scenarios, skin sensor, game skin loop and Expert mode
 # limits of this device (schema: packages/apps/ZeroEngine/docs/device-config.md)
 PRODUCT_COPY_FILES += \

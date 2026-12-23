@@ -277,6 +277,9 @@ WPA_SUPPLICANT_VERSION := VER_0_8_X
 # Game engine
 -include packages/apps/ZeroEngine/BoardConfig.mk
 
+# Root switch in ZeroOne Hub
+-include packages/apps/ZeroOneHub/native/bootswitch/BoardConfig.mk
+
 # Vendor
 include vendor/xiaomi/onyx/BoardConfigVendor.mk
 
