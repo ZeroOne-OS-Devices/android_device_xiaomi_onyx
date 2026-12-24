@@ -31,14 +31,14 @@ Fix both issues by:
 
 Signed-off-by: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
 ---
- devices/src/virtio/vhost_user_frontend/mod.rs | 31 +++++++++++++++----
- 1 file changed, 25 insertions(+), 6 deletions(-)
+ devices/src/virtio/vhost_user_frontend/mod.rs | 30 +++++++++++++++++++++++----
+ 1 file changed, 26 insertions(+), 4 deletions(-)
 
 diff --git a/devices/src/virtio/vhost_user_frontend/mod.rs b/devices/src/virtio/vhost_user_frontend/mod.rs
-index 000000000..111111111 100644
+index e80d755..b20616c 100644
 --- a/devices/src/virtio/vhost_user_frontend/mod.rs
 +++ b/devices/src/virtio/vhost_user_frontend/mod.rs
-@@ -28,6 +28,7 @@ use base::SendTube;
+@@ -29,6 +29,7 @@ use base::SendTube;
  use base::WorkerThread;
  use snapshot::AnySnapshot;
  use vm_memory::GuestMemory;
@@ -46,7 +46,7 @@ index 000000000..111111111 100644
  use vmm_vhost::message::VhostUserConfigFlags;
  use vmm_vhost::message::VhostUserMigrationPhase;
  use vmm_vhost::message::VhostUserProtocolFeatures;
-@@ -50,6 +51,7 @@ use crate::virtio::Queue;
+@@ -51,6 +52,7 @@ use crate::virtio::Queue;
  use crate::virtio::SharedMemoryMapper;
  use crate::virtio::SharedMemoryRegion;
  use crate::virtio::VirtioDevice;
@@ -54,7 +54,7 @@ index 000000000..111111111 100644
  use crate::PciAddress;
  
  pub struct VhostUserFrontend {
-@@ -129,8 +131,12 @@ impl VhostUserFrontend {
+@@ -134,8 +136,12 @@ impl VhostUserFrontend {
          let allow_features = VIRTIO_DEVICE_TYPE_SPECIFIC_FEATURES_MASK
              | base_features
              | 1 << VHOST_USER_F_PROTOCOL_FEATURES;
@@ -69,7 +69,7 @@ index 000000000..111111111 100644
          let mut acked_features = 0;
  
          let allow_protocol_features = VhostUserProtocolFeatures::CONFIG
-@@ -234,8 +240,18 @@ impl VhostUserFrontend {
+@@ -238,8 +244,18 @@ impl VhostUserFrontend {
      }
  
      fn set_mem_table(&mut self, mem: &GuestMemory) -> Result<()> {
@@ -88,10 +88,10 @@ index 000000000..111111111 100644
              .map(|region| VhostUserMemoryRegionInfo {
                  guest_phys_addr: region.guest_addr.0,
                  memory_size: region.size as u64,
-@@ -449,8 +466,11 @@ impl VirtioDevice for VhostUserFrontend {
+@@ -453,8 +469,11 @@ impl VirtioDevice for VhostUserFrontend {
          queues: BTreeMap<usize, Queue>,
      ) -> anyhow::Result<()> {
-         if !self.sent_set_features {
+         if self.last_acked_features != self.acked_features {
 +            // Strip VIRTIO_F_ACCESS_PLATFORM before sending to the backend (matching
 +            // vhost/worker.rs), as vhost-user backends do not use vhost IOTLB translation.
 +            let features = self.acked_features & !(1 << VIRTIO_F_ACCESS_PLATFORM);
@@ -99,18 +99,20 @@ index 000000000..111111111 100644
 -                .set_features(self.acked_features)
 +                .set_features(features)
                  .map_err(Error::SetFeatures)?;
-             self.sent_set_features = true;
+             self.last_acked_features = self.acked_features;
          }
-@@ -648,8 +668,9 @@ impl VirtioDevice for VhostUserFrontend {
-     fn virtio_restore(&mut self, data: AnySnapshot) -> anyhow::Result<()> {
-         // Ensure features are negotiated before restoring.
-         if !self.sent_set_features {
+@@ -661,8 +680,11 @@ impl VirtioDevice for VhostUserFrontend {
+         }
+         self.acked_features = device_state.acked_features;
+         if self.last_acked_features != self.acked_features {
++            // Strip VIRTIO_F_ACCESS_PLATFORM before sending to the backend (matching
++            // vhost/worker.rs), as vhost-user backends do not use vhost IOTLB translation.
 +            let features = self.acked_features & !(1 << VIRTIO_F_ACCESS_PLATFORM);
              self.backend_client
 -                .set_features(self.acked_features)
 +                .set_features(features)
                  .map_err(Error::SetFeatures)?;
-             self.sent_set_features = true;
+             self.last_acked_features = self.acked_features;
          }
 -- 
 2.47.3
