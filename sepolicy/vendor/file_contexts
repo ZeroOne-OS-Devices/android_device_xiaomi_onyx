@@ -168,3 +168,6 @@
 
 # Duck RKP
 /vendor/bin/duck_rkp u:object_r:duck_rkp_exec:s0
+
+# Weaver (screen lock secrets in the secure element): QPR2 renamed the V2 service
+/vendor/bin/hw/android\.hardware\.weaver2-service\.nxp u:object_r:vendor_hal_weaver_default_exec:s0
