@@ -293,6 +293,8 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/keylayout/uinput-xiaomi.kl:$(TARGET_COPY_OUT_ODM)/usr/keylayout/uinput-xiaomi.kl
 
 # Keymint
+# Weaver holds the screen lock secrets. The V2 service speaks the interface the lock was enrolled with;
+# V3 only adds the optional warmUp() and getTimeout().
 PRODUCT_PACKAGES += \
     android.hardware.authsecret-service.nxp \
     android.hardware.security.keymint3-service.strongbox.nxp \
