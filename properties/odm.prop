@@ -62,7 +62,8 @@ ro.camera.disableJpegR=true
 ro.camera.disableHeicUltraHDR=true
 
 # CIT
-persist.vendor.debug.collision.dfx=true
+# The drop detector only logs falls for Xiaomi's service centers, but samples every 5 ms all day
+persist.vendor.debug.collision.disable=true
 persist.vendor.sensor.mischeck=true
 ro.vendor.sensor.maxbrightness.sec=10926
 ro.vendor.sensor.maxbrightness=10926
