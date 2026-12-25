@@ -38,3 +38,7 @@ persist.debug.wfd.enable=1
 # them in the process, before logd. Camera errors keep logging under CamX, ChiX and the HAL tags.
 log.tag.LDC-NODE=S
 log.tag.midlhook=W
+
+# Dolby's hardware effect (libhwdapaidl.so) logs every parameter it sends: over 3,400 lines in one
+# second when a sound starts, enough to push everything else out of the log. Info and above stay.
+log.tag.DlbQdspGefDriver=I
