@@ -77,8 +77,10 @@ if [ -d /proc/sys/walt ]; then
 	# Migrate Little->Gold-A (80/70), Gold-A->Titanium (85/75), and Titanium->Prime (90/80)
 	# smoothly so heavy single/3-thread workloads (e.g. UE4 GameThread/RenderThread) do not
 	# stall waiting to cross 90-95% before stepping up.
-	echo 80 85 90 > /proc/sys/walt/sched_upmigrate
+	# Lower the down thresholds first: WALT refuses an up threshold below the current down one
+	# (85 by default), which silently left the up thresholds at 95.
 	echo 70 75 80 > /proc/sys/walt/sched_downmigrate
+	echo 80 85 90 > /proc/sys/walt/sched_upmigrate
 	echo 70 > /proc/sys/walt/sched_group_downmigrate
 	echo 80 > /proc/sys/walt/sched_group_upmigrate
 	echo 1 > /proc/sys/walt/sched_walt_rotate_big_tasks
