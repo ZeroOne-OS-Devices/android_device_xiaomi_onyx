@@ -41,6 +41,7 @@ genfscon sysfs /devices/platform/soc/soc:mca_business_charger/start_quick_revchg
 genfscon sysfs /devices/platform/soc/soc:mca_business_battery u:object_r:vendor_sysfs_xm_power:s0
 genfscon sysfs /devices/platform/soc/soc:strategy-fg u:object_r:vendor_sysfs_xm_power:s0
 genfscon sysfs /devices/platform/soc/soc:mca_bmd u:object_r:vendor_sysfs_xm_power:s0
+genfscon sysfs /devices/platform/soc/soc:charger_partition u:object_r:vendor_sysfs_xm_power:s0
 genfscon sysfs /devices/virtual/xm_power u:object_r:vendor_sysfs_xm_power:s0
 genfscon sysfs /devices/virtual/xm_power/charge_log u:object_r:vendor_sysfs_xm_power:s0
 genfscon sysfs /devices/virtual/xm_power/charge_pump u:object_r:vendor_sysfs_xm_power:s0
