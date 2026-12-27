@@ -8,6 +8,10 @@ ro.product.mod_device=onyx_global
 # HWUI
 debug.hwui.skia_atrace_enabled=false
 debug.hwui.use_hint_manager=true
+# How much of a frame's time the CPU may take before the power HAL raises the clock of the drawing
+# threads. The default of 70 allows 9.6 ms at 120 Hz, which leaves the GPU too little: it needs up to
+# 6 ms of the 13.7 ms. 50 allows 6.8 ms. 100 as good as switches the help off, to compare.
+debug.hwui.target_cpu_time_percent=50
 
 # Media
 media.stagefright.thumbnail.prefer_hw_codecs=true

@@ -1,0 +1,228 @@
+From e755ed0302fc39297e1579433536c05106501ee3 Mon Sep 17 00:00:00 2001
+From: Fakhri Adi Saputra <fakhriadisaputra15@gmail.com>
+Date: Sun, 27 Dec 2026 19:20:53 +0700
+Subject: [PATCH] PowerHintSession: Help apps that draw too late, not only
+ games
+
+Apps report how long each frame took. The HAL only acted on it for games, so a
+messenger that needs 9 ms for a frame of a 120 Hz screen (8.3 ms) never got a
+higher clock. The scroll boosts are fixed values that do not know how heavy the
+app is.
+
+Use the reports of all apps, with limits that suit them:
+- the load of the drawing threads is only ever raised, by 50 % at most, and never
+  lowered below what the scheduler sees. Light apps stay as they are.
+- it goes up with a late frame, down after 12 frames that were done well before,
+  and stays where it is in between. perfd is only called when it changes.
+- it is kept over a pause in drawing. Idle threads cost nothing with it, and the
+  next scroll begins with what the last one needed.
+It is released when the app goes to the background or ends, as before.
+
+SurfaceFlinger's session is left out: its threads are not in the group of the top
+app, where the scheduler looks at this load. Games are treated as before.
+---
+ Power.cpp            |  3 ++
+ PowerHintSession.cpp | 74 ++++++++++++++++++++++++++++++++++++++------
+ PowerHintSession.h   |  6 ++++
+ 3 files changed, 74 insertions(+), 9 deletions(-)
+
+diff --git a/Power.cpp b/Power.cpp
+index be9a1f6..064f652 100644
+--- a/Power.cpp
++++ b/Power.cpp
+@@ -275,6 +275,9 @@ ndk::ScopedAStatus Power::createHintSessionWithConfig(
+         return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+     }
+     auto out = createHintSession(tgid, uid, threadIds, durationNanos, _aidl_return);
++    if (tag == SessionTag::SURFACEFLINGER && *_aidl_return != nullptr) {
++        static_cast<PowerHintSessionImpl*>(_aidl_return->get())->onlyForGames();
++    }
+     static_cast<PowerHintSessionImpl*>(_aidl_return->get())->getSessionConfig(config);
+     return out;
+ }
+diff --git a/PowerHintSession.cpp b/PowerHintSession.cpp
+index 0b04fee..2667c77 100644
+--- a/PowerHintSession.cpp
++++ b/PowerHintSession.cpp
+@@ -41,6 +41,16 @@ using aidl::vendor::qti::hardware::display::config::IDisplayConfig;
+ #define INC_TLB_PCT 10
+ #define DEC_TLB_PCT -10
+ 
++/*
++ * Apps that are not games: their threads only ever get more than they would have had, and only as
++ * much as it takes to draw in time. Light apps never reach the threshold and cost nothing extra.
++ */
++#define MAX_APP_TLB_PCT 50
++#define MIN_APP_TLB_PCT 0
++/* The boost shrinks when this many frames in a row are done well before the threshold */
++#define APP_FRAMES_BEFORE_DOWN 12
++#define APP_WELL_BEFORE_PCT 80
++
+ std::unordered_map<PowerHintSessionImpl*, int32_t> mPowerHintSessions;
+ std::mutex mSessionLock;
+ 
+@@ -66,6 +76,8 @@ static std::string printValues(const std::vector<T>& values, int count) {
+ bool PowerHintSessionImpl::taskLoadBoost(int loadType) {
+     int boostSum = mTLBoostSum;
+     int handle = -1;
++    const int maxPct = mIsGame ? MAX_TLB_PCT : MAX_APP_TLB_PCT;
++    const int minPct = mIsGame ? MIN_TLB_PCT : MIN_APP_TLB_PCT;
+ 
+     if (loadType == LOAD_RESET) {
+         if (mTLBHandle > 0) {
+@@ -80,16 +92,20 @@ bool PowerHintSessionImpl::taskLoadBoost(int loadType) {
+     // Calculate boost sum
+     if (loadType == LOAD_UP) {
+         boostSum += INC_TLB_PCT;
+-        if (boostSum > MAX_TLB_PCT) {
+-            boostSum = MAX_TLB_PCT;
++        if (boostSum > maxPct) {
++            boostSum = maxPct;
+         }
+     } else if (loadType == LOAD_DOWN) {
+         boostSum += DEC_TLB_PCT;
+-        if (boostSum < MIN_TLB_PCT) {
+-            boostSum = MIN_TLB_PCT;
++        if (boostSum < minPct) {
++            boostSum = minPct;
+         }
+     }
+ 
++    // If no change in boost, there is nothing to do
++    if (!mIsGame && boostSum == mTLBoostSum) {
++        return true;
++    }
+     if (mTLBHandle > 0) {
+         // If no change in boost, keep handle
+         if (boostSum == mTLBoostSum) {
+@@ -238,7 +254,8 @@ PowerHintSessionImpl::PowerHintSessionImpl(int32_t tgid, int32_t uid,
+     mThreadIds = threadIds;
+ 
+     mEnableDebug = enableAdpfDebug();
+-    mEnableAdpf = initTopAppInfo(mTopAppName);
++    mIsGame = initTopAppInfo(mTopAppName);
++    mEnableAdpf = true;
+     mMaxBoostCount = getMaxBoostCount();
+     mBoostDurationSec = getMaxBoostDuration();
+     mMaxGraphicsPipelineThreads = getMaxPipelineNumber();
+@@ -333,6 +350,10 @@ ndk::ScopedAStatus PowerHintSessionImpl::reportActualWorkDuration(
+         LOG(INFO) << "PowerHintSessionImpl::reportActualWorkDuration: actual = "
+                   << actualWorkDurationNanos << " ns, target = " << mTargetWorkDurationNanos
+                   << " ns";
++    if (!mIsGame) {
++        if (isSessionActive(this)) onAppFrame(actualWorkDurationNanos);
++        return ndk::ScopedAStatus::ok();
++    }
+     if (actualWorkDurationNanos >= mThresholdNanos) {
+         sendHint(aidl::android::hardware::power::SessionHint::CPU_LOAD_UP);
+         mConsecutiveDownCount = 0;
+@@ -344,10 +365,35 @@ ndk::ScopedAStatus PowerHintSessionImpl::reportActualWorkDuration(
+     return ndk::ScopedAStatus::ok();
+ }
+ 
++void PowerHintSessionImpl::onAppFrame(int64_t actualNanos) {
++    if (actualNanos >= mThresholdNanos) {
++        mConsecutiveDownCount = 0;
++        taskLoadBoost(LOAD_UP);
++    } else if (actualNanos * 100 < mThresholdNanos * APP_WELL_BEFORE_PCT) {
++        if (++mConsecutiveDownCount >= APP_FRAMES_BEFORE_DOWN) {
++            mConsecutiveDownCount = 0;
++            taskLoadBoost(LOAD_DOWN);
++        }
++    } else {
++        // Just right. A step of the boost changes the time by less than this range is wide, so
++        // the boost settles here instead of going up and down.
++        mConsecutiveDownCount = 0;
++    }
++}
++
++void PowerHintSessionImpl::onlyForGames() {
++    if (!mIsGame) mEnableAdpf = false;
++}
++
++void PowerHintSessionImpl::releaseTaskLoadBoost() {
++    mConsecutiveDownCount = 0;
++    taskLoadBoost(LOAD_RESET);
++}
++
+ ndk::ScopedAStatus PowerHintSessionImpl::pause() {
+     LOG(DEBUG) << "PowerHintSessionImpl::pause ";
+     if (isSessionAlive(this)) {
+-        sendHint(aidl::android::hardware::power::SessionHint::CPU_LOAD_RESET);
++        releaseTaskLoadBoost();
+         setSessionActivity(this, false);
+     }
+     return ndk::ScopedAStatus::ok();
+@@ -364,7 +410,7 @@ ndk::ScopedAStatus PowerHintSessionImpl::resume() {
+ ndk::ScopedAStatus PowerHintSessionImpl::close() {
+     LOG(DEBUG) << "PowerHintSessionImpl::close ";
+     if (isSessionAlive(this)) {
+-        sendHint(aidl::android::hardware::power::SessionHint::CPU_LOAD_RESET);
++        releaseTaskLoadBoost();
+         releaseLowCpuUtil();
+         releaseThreadPipeline();
+         mThreadIds.clear();
+@@ -429,6 +475,16 @@ ndk::ScopedAStatus PowerHintSessionImpl::sendHint(
+     }
+     if (!isSessionActive(this)) return ndk::ScopedAStatus::ok();
+ 
++    if (!mIsGame) {
++        // The time the frames take decides. A pause in drawing (CPU_LOAD_RESET) does not take the
++        // boost back: idle threads cost nothing with it, and the next scroll begins with what the
++        // last one needed.
++        if (hint == aidl::android::hardware::power::SessionHint::CPU_LOAD_UP) {
++            taskLoadBoost(LOAD_UP);
++        }
++        return ndk::ScopedAStatus::ok();
++    }
++
+     switch (hint) {
+         case aidl::android::hardware::power::SessionHint::CPU_LOAD_UP:
+             taskLoadBoost(LOAD_UP);
+@@ -466,7 +522,7 @@ ndk::ScopedAStatus PowerHintSessionImpl::setThreads(const std::vector<int32_t>&
+         LOG(ERROR) << "Threads list is empty";
+         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
+     }
+-    sendHint(aidl::android::hardware::power::SessionHint::CPU_LOAD_RESET);
++    releaseTaskLoadBoost();
+     releaseLowCpuUtil();
+     releaseThreadPipeline();
+     mPowerEfficiencyMode = false;
+@@ -479,7 +535,7 @@ ndk::ScopedAStatus PowerHintSessionImpl::setMode(aidl::android::hardware::power:
+                                                  bool enabled) {
+     LOG(DEBUG) << "PowerHintSessionImpl::setMode: mode = " << static_cast<int>(mode)
+               << ", enabled = " << enabled;
+-    if (!mEnableAdpf) {
++    if (!mEnableAdpf || !mIsGame) {
+         return ndk::ScopedAStatus::ok();
+     }
+ 
+diff --git a/PowerHintSession.h b/PowerHintSession.h
+index e3dc3b5..e1c4c3b 100644
+--- a/PowerHintSession.h
++++ b/PowerHintSession.h
+@@ -44,8 +44,13 @@ class PowerHintSessionImpl : public aidl::android::hardware::power::BnPowerHintS
+     void releaseLowCpuUtil();
+     void boostCpu();
+     void boostGpu();
++    // SurfaceFlinger's threads are not in the group of the top app, so boosting them has no effect
++    void onlyForGames();
+ 
+   private:
++    void releaseTaskLoadBoost();
++    void onAppFrame(int64_t actualNanos);
++
+     int32_t mUid;
+     int32_t mTgid;
+     std::vector<int32_t> mThreadIds;
+@@ -53,6 +58,7 @@ class PowerHintSessionImpl : public aidl::android::hardware::power::BnPowerHintS
+ 
+     bool mEnableDebug;
+     bool mEnableAdpf;
++    bool mIsGame;
+     std::string mTopAppName;
+     int mMaxGraphicsPipelineThreads;
+     int mNumGraphicsPipelineThreads;
+-- 
+2.47.3
+
