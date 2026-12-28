@@ -4,6 +4,11 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import hashlib
+import struct
+import zipfile
+import zlib
+
 from extract_utils.fixups_blob import (
     BlobFixupCtx,
     File,
@@ -80,6 +85,55 @@ def blob_fixup_graphic_buffer_size(
             with open(file_path, 'rb+') as f:
                 f.seek(int(offset[:-1], 16))
                 f.write(b'\x00\xa6\x81\x52')  # AArch64 mov w0, #0xd30
+
+
+def blob_fixup_ims_video_path(
+    ctx: BlobFixupCtx,
+    file: File,
+    file_path: str,
+    *args,
+    **kwargs,
+):
+    # ImsMedia.isMediaAidlSupported() picks the ImsVtService HAL when ro.board.api_level is 202504
+    # or higher. Stock has 202404 there, our builds have the level of the source tree, and the
+    # vendor blobs do not have that HAL: a video call then waited for it for ever and took the phone
+    # app with it. Raise the limit out of reach, so that the video goes through libimsmedia_jni.
+    old = bytes.fromhex('1403081703003530')  # const v3, 202504; if-ge v0, v3
+    new = bytes.fromhex('1403ffffff7f3530')  # const v3, 0x7fffffff; if-ge v0, v3
+
+    with zipfile.ZipFile(file_path) as apk:
+        info = apk.getinfo('classes.dex')
+        dex = bytearray(apk.read(info))
+        start_dir = apk.start_dir
+    if new in dex:
+        return
+    assert dex.count(old) == 1 and info.compress_type == zipfile.ZIP_STORED, (
+        f'{file_path}: ImsMedia.isMediaAidlSupported() changed, check it again'
+    )
+
+    at = dex.index(old)
+    dex[at : at + len(old)] = new
+    dex[12:32] = hashlib.sha1(dex[32:]).digest()
+    dex[8:12] = struct.pack('<I', zlib.adler32(dex[12:]))
+    crc = struct.pack('<I', zlib.crc32(dex))
+
+    # In place, to keep the alignment. The build signs the app again.
+    with open(file_path, 'rb+') as f:
+        f.seek(info.header_offset + 26)
+        name_len, extra_len = struct.unpack('<HH', f.read(4))
+        f.seek(info.header_offset + 14)
+        f.write(crc)
+        f.seek(info.header_offset + 30 + name_len + extra_len)
+        f.write(dex)
+        f.seek(start_dir)
+        central = f.read()
+        entry = 0
+        while central[entry : entry + 4] == b'PK\x01\x02':
+            name_len, extra_len, comment_len = struct.unpack_from('<HHH', central, entry + 28)
+            if central[entry + 46 : entry + 46 + name_len] == b'classes.dex':
+                f.seek(start_dir + entry + 16)
+                f.write(crc)
+            entry += 46 + name_len + extra_len + comment_len
 
 
 blob_fixups: blob_fixups_user_type = {
@@ -275,6 +329,10 @@ blob_fixups: blob_fixups_user_type = {
             'android.media.audio.common.types-V4-cpp.so',
             'android.media.audio.common.types-V6-cpp.so'
     ),
+
+    'system_ext/priv-app/ims/ims.apk': blob_fixup()
+        .call(blob_fixup_ims_video_path),
+
     'vendor/bin/system_dlkm_modprobe.sh': blob_fixup()
         .regex_replace(
             r'for kernel_ver_dir in \$\{system_dlkm_dir\}/\*;',
