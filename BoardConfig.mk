@@ -84,6 +84,10 @@ TARGET_KERNEL_ADDITIONAL_FLAGS := \
     KBUILD_BUILD_USER=fakhrads \
     KBUILD_BUILD_HOST=ZeroDAYS
 TARGET_KERNEL_SOURCE := kernel/xiaomi/sm8735
+# Only with the experimental 7.3.y kernel: set but empty, so that no "+" is added to the kernel name
+ifeq ($(shell sed -n 's/^VERSION = //p' $(TARGET_KERNEL_SOURCE)/Makefile),7)
+TARGET_KERNEL_ADDITIONAL_FLAGS += LOCALVERSION=
+endif
 TARGET_KERNEL_CONFIG := \
     gki_defconfig \
     vendor/sun_perf.config \
