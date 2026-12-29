@@ -210,6 +210,10 @@ TARGET_BOARD_PLATFORM := sun
 TARGET_ODM_PROP += $(DEVICE_PATH)/properties/odm.prop
 TARGET_PRODUCT_PROP += $(DEVICE_PATH)/properties/product.prop
 TARGET_SYSTEM_PROP += $(DEVICE_PATH)/properties/system.prop
+# Only with the experimental 7.3.y kernel
+ifeq ($(shell sed -n 's/^VERSION = //p' $(TARGET_KERNEL_SOURCE)/Makefile),7)
+TARGET_SYSTEM_PROP += $(DEVICE_PATH)/properties/system_linux-7.prop
+endif
 TARGET_SYSTEM_EXT_PROP += $(DEVICE_PATH)/properties/system_ext.prop
 TARGET_VENDOR_PROP += $(DEVICE_PATH)/properties/vendor.prop
 

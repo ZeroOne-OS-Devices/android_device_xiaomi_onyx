@@ -1,0 +1,3 @@
+# Android's network programs (BPF) for Linux 7.3 exist only from 27Q2 on, and without them netd stops and
+# the phone does not start. This makes NetBpfLoad take those of our 6.12 kernel, which run on 7.3 too.
+ro.bpf.kver_override=6.12.123

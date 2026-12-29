@@ -48,6 +48,13 @@ PRODUCT_PACKAGES += \
 BOARD_SHIPPING_API_LEVEL := 202404
 PRODUCT_SHIPPING_API_LEVEL := 35
 
+# Only with the experimental 7.3.y kernel: Android 17 has kernel requirements up to 6.18, so its build would
+# stop at this check. The check is also where the build learns that the kernel can do userfaultfd GC.
+ifeq ($(shell sed -n 's/^VERSION = //p' kernel/xiaomi/sm8735/Makefile),7)
+PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
+PRODUCT_ENABLE_UFFD_GC := true
+endif
+
 # Audio
 PRODUCT_PACKAGES += \
     audio.bluetooth.default \
