@@ -705,6 +705,11 @@
     </integer-array>
     <integer name="config_defaultRefreshRateInZone">120</integer>
 
+    <!-- Do not go to the highest refresh rate while a finger is on the sensor. With 60 or 90 Hz set
+         that switches the panel while its fingerprint highlight is on, and back when it goes off,
+         which shows a green line there. The highlight works at each of the rates. -->
+    <bool name="config_ignoreUdfpsVote">true</bool>
+
     <!-- Whether the device enable the standalone (SA) mode of 5G NR.-->
     <bool name="config_telephony5gStandalone">true</bool>
 
