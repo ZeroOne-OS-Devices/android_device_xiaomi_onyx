@@ -36,6 +36,14 @@
             android:permission="ColorService">
         </service>
 
+        <!-- The 5G standalone switch in Settings and Quick Settings. See NrSa in vendor/support. -->
+        <provider
+            android:name=".nrsa.NrSaProvider"
+            android:authorities="org.zeroone.support.nrsa"
+            android:exported="true"
+            android:permission="android.permission.MODIFY_PHONE_STATE"
+            android:singleUser="true" />
+
     </application>
 </manifest>
 

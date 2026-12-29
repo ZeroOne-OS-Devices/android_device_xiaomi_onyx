@@ -12,8 +12,10 @@ android_app {
     privileged: true,
     system_ext_specific: true,
     static_libs: [
+        "ZeroOneNrSa",
         "androidx.core_core",
         "androidx.preference_preference",
+        "extphonelib",
         "org.lineageos.settings.resources",
         "vendor.xiaomi.hardware.displayfeature_aidl-V2-java",
     ],
