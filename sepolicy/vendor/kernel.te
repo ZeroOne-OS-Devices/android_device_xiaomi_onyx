@@ -1,1 +1,5 @@
 r_dir_file(kernel, vendor_file)
+
+# Kernels newer than 6.12 (7.3 here) check every firmware file they load. Without this each load is refused and
+# goes the long way through ueventd, the one of the touch controller at every screen on.
+allow kernel { firmware_file vendor_file vendor_firmware_file }:system firmware_load;
