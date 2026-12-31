@@ -68,17 +68,16 @@ class NrSaController(private val context: Context) {
 
     /** Whether the modem may use SA for this SIM, or null if it does not say. */
     fun isEnabled(subId: Int): Boolean? {
-        val slot = SubscriptionManager.getSlotIndex(subId)
-        if (!SubscriptionManager.isValidSlotIndex(slot)) return null
+        val slot = slotOf(subId) ?: return null
         return modem.query(slot)?.let { it != NrConfig.NR_CONFIG_NSA }
     }
 
     /** Returns whether the modem has taken the change. */
     fun setEnabled(subId: Int, enabled: Boolean): Boolean {
-        val slot = SubscriptionManager.getSlotIndex(subId)
-        if (!SubscriptionManager.isValidSlotIndex(slot) || isInCall()) return false
+        val slot = slotOf(subId) ?: return false
+        if (isInCall()) return false
         synchronized(this) {
-            if (!apply(slot, enabled)) return false
+            if (!apply(slot, enabled, always = true)) return false
             prefs.edit().putBoolean(simKey(subId), enabled).apply()
         }
         Log.i(TAG, "SA is ${if (enabled) "on" else "off"} for slot $slot")
@@ -136,12 +135,20 @@ class NrSaController(private val context: Context) {
         return true
     }
 
-    /** Brings the modem to the wanted state, if it is not there already. */
-    private fun apply(slot: Int, enabled: Boolean): Boolean {
+    /**
+     * Brings the modem to the wanted state. If it says that it is there already, it is only told
+     * again with [always]: what it says may be older than what it does.
+     */
+    private fun apply(slot: Int, enabled: Boolean, always: Boolean = false): Boolean {
         val current = modem.query(slot) ?: return false
-        if (enabled != (current != NrConfig.NR_CONFIG_NSA)) {
+        val isEnabled = current != NrConfig.NR_CONFIG_NSA
+        if (always || enabled != isEnabled) {
             val mode =
-                if (enabled) NrConfig.NR_CONFIG_COMBINED_SA_NSA else NrConfig.NR_CONFIG_NSA
+                when {
+                    !enabled -> NrConfig.NR_CONFIG_NSA
+                    isEnabled -> current
+                    else -> NrConfig.NR_CONFIG_COMBINED_SA_NSA
+                }
             if (!modem.set(slot, mode)) return false
             // Believe what the modem has now, not that it said yes.
             val now = modem.query(slot)
@@ -149,10 +156,18 @@ class NrSaController(private val context: Context) {
                 Log.e(TAG, "Slot $slot stays in mode $now instead of $mode")
                 return false
             }
-            if (!enabled) prefs.edit().putInt(slotKey(slot), current).apply()
+            if (!enabled && isEnabled) prefs.edit().putInt(slotKey(slot), current).apply()
         }
         if (enabled) prefs.edit().remove(slotKey(slot)).apply()
         return true
+    }
+
+    /** The slot of a SIM, or null if it is in none or if telephony does not answer us. */
+    private fun slotOf(subId: Int): Int? {
+        val slot = SubscriptionManager.getSlotIndex(subId)
+        if (SubscriptionManager.isValidSlotIndex(slot)) return slot
+        Log.e(TAG, "No SIM slot for subscription $subId")
+        return null
     }
 
     private fun isInCall() =

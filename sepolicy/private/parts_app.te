@@ -8,6 +8,9 @@ allow parts_app activity_task_service:service_manager find;
 allow parts_app audio_service:service_manager find;
 allow parts_app gpu_service:service_manager find;
 allow parts_app netstats_service:service_manager find;
+# The 5G SA switch: which slot a SIM is in, and whether there is a call
+allow parts_app radio_service:service_manager find;
+allow parts_app telecom_service:service_manager find;
 allow parts_app vendor_perf_service:service_manager find;
 allow parts_app vendor_hal_displayfeature_xiaomi_service:service_manager find;
 binder_call(parts_app, vendor_hal_displayfeature_xiaomi_default)
