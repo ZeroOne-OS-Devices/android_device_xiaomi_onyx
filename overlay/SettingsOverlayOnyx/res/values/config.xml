@@ -54,4 +54,7 @@
 
     <!-- The radius of the enrollment progress bar, in dp -->
     <integer name="config_udfpsEnrollProgressBar">90</integer>
+
+    <!-- Whether the audio driver has the 32 kHz codecs LC3 and aptX Voice for Bluetooth calls -->
+    <bool name="config_supportBluetoothHdCalls" translatable="false">true</bool>
 </resources>
