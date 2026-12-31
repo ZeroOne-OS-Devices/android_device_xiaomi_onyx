@@ -4,3 +4,5 @@ allow vendor_hal_usb_qti vendor_sysfs_qcom_battery:dir r_dir_perms;
 allow vendor_hal_usb_qti vendor_sysfs_qcom_battery:file rw_file_perms;
 allow vendor_hal_usb_qti vendor_sysfs_xm_power:dir search;
 allow vendor_hal_usb_qti vendor_sysfs_xm_power:file rw_file_perms;
+# Android 17 gave /sys/class/udc a label of its own
+r_dir_file(vendor_hal_usb_qti, sysfs_udc)
