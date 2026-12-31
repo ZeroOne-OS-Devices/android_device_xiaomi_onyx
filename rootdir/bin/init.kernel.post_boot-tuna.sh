@@ -71,3 +71,10 @@ case "$variant" in
 		fallback_setting
 		;;
 esac
+
+# Complete UFS requests on the CPU that takes the interrupt. The driver already
+# puts those on the big cores (5-7), so sending them back only costs time.
+for sd in /sys/block/sd*/queue/rq_affinity
+do
+	echo 0 > $sd
+done
