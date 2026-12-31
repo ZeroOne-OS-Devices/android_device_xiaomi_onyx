@@ -12,6 +12,7 @@ TARGET_INCLUDE_ACCORD := false
 
 # ZeroOne device configuration (read by vendor/lineage/config/zeroone.mk)
 ZEROONE_MAINTAINER := fakhrads
+IS_DEVICE_SUPPORT_BLUETOOTH_HD_CALLS := true
 IS_DEVICE_SUPPORT_BOOST_FRAMEWORK := true
 IS_DEVICE_SUPPORT_DUAL_ALS := true
 TARGET_DUAL_ALS_SENSOR_TYPE := 33171055
