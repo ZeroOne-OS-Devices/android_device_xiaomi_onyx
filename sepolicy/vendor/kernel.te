@@ -3,3 +3,9 @@ r_dir_file(kernel, vendor_file)
 # Kernels newer than 6.12 (7.3 here) check every firmware file they load. Without this each load is refused and
 # goes the long way through ueventd, the one of the touch controller at every screen on.
 allow kernel { firmware_file vendor_file vendor_firmware_file }:system firmware_load;
+
+# In recovery the touch firmware sits in the ramdisk (/lib/firmware/o10u/, labelled rootfs) and ueventd does not
+# search /lib/firmware, so refusing firmware_load here leaves the touchscreen without firmware on Linux 7.3.
+recovery_only(`
+  allow kernel rootfs:system firmware_load;
+')
